@@ -7,19 +7,20 @@ A small Chrome extension with no runtime dependencies and no network requests.
 
 ## Install
 
-Clone this repo somewhere permanent (on macOS, outside Desktop, Documents and Downloads, which background jobs can't read), then:
+Clone this repo somewhere permanent, run `make setup`, and follow the one manual step it shows for Chrome.
 
-```sh
-make setup        # shows the one manual step in Chrome
-make auto-update  # optional: git pull every hour (macOS)
-```
+## Update
+
+Run `make update`. It pulls the latest `main`, and Chrome reloads the extension within 30 seconds.
+
+Chrome can't update the extension from GitHub releases: on macOS and Windows it only [updates extensions from the Chrome Web Store](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux).
 
 ## Develop
 
 Edit files in `extension/`. Chrome reloads the extension within 30 seconds of a save; refresh open tabs to pick up changes there. If you add a file, list it in `FILES` in `background.js`.
 
-`make test` runs the unit tests and drives the real extension in Chromium.
+`make test` lints the code, runs the unit tests and drives the real extension in Chromium. CI does the same on every pull request and every push to `main`.
 
 ## Release
 
-`make release VERSION=0.5.0` bumps the version and pushes. CI runs the tests, then publishes a GitHub release with a zip. Auto-update follows `main`, not releases, so use a branch for unfinished work.
+On `main`, `make release VERSION=0.5.0` bumps the version and pushes. CI runs the tests, then publishes a GitHub release with a zip. Pushes that don't change the version publish nothing.

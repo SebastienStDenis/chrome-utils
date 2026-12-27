@@ -1,4 +1,4 @@
-.PHONY: help setup test zip update auto-update auto-update-off release
+.PHONY: help setup test zip update release
 .DEFAULT_GOAL := help
 
 help: ## List commands
@@ -9,8 +9,9 @@ setup: ## First-time install (one manual step in Chrome)
 	@echo "click 'Load unpacked' and choose:  $(CURDIR)/extension"
 	@if [ "$$(uname)" = Darwin ]; then open -a "Google Chrome" chrome://extensions || true; fi
 
-test: ## Run all tests
+test: ## Lint and run all tests
 	npm ci
+	npm run lint
 	npx playwright install chromium
 	npm test
 
@@ -21,14 +22,11 @@ zip: ## Build dist/sebastiens-chrome-utils.zip
 update: ## Pull the latest; Chrome reloads the extension within 30s
 	git pull --ff-only
 
-auto-update: ## Pull automatically every hour (macOS)
-	./scripts/auto-update.sh on
-
-auto-update-off: ## Stop pulling automatically
-	./scripts/auto-update.sh off
-
 release: ## Publish a version: make release VERSION=0.5.0
 	@echo "$(VERSION)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "Usage: make release VERSION=0.5.0"; exit 1; }
+	@[ "$$(git branch --show-current)" = main ] || { echo "Switch to main first."; exit 1; }
+	@[ -z "$$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
+	git pull --ff-only
 	sed -i.bak 's/"version": "[^"]*"/"version": "$(VERSION)"/' extension/manifest.json && rm extension/manifest.json.bak
 	git commit -m "Release $(VERSION)" extension/manifest.json
 	git push
