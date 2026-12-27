@@ -19,8 +19,8 @@ Chrome can't update the extension from GitHub releases: on macOS and Windows it 
 
 Edit files in `extension/`. Chrome reloads the extension within 30 seconds of a save; refresh open tabs to pick up changes there. If you add a file, list it in `FILES` in `background.js`.
 
-`make test` lints the code, runs the unit tests and drives the real extension in Chromium. CI does the same on every pull request and every push to `main`.
+`make test` lints the code, runs the unit tests and drives the real extension in Chromium. GitHub does the same on every pull request.
 
 ## Release
 
-On `main`, `make release VERSION=0.5.0` bumps the version and pushes. CI runs the tests, then publishes a GitHub release with a zip. Pushes that don't change the version publish nothing.
+There is nothing to run. Merges into `main` that change `extension/` publish a [release](https://github.com/SebastienStDenis/chrome-utils/releases) with a zip, once the tests pass. The version comes from the number of commits on `main`, and the release commits it to `manifest.json`.
