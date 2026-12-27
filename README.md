@@ -2,8 +2,8 @@
 
 A small Chrome extension with no runtime dependencies and no network requests.
 
-- **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion, Linear) after a shared delay, 10 seconds by default. Add rules from the popup, which suggests simplified versions of the current URL.
-- **Dark mode:** darkens light sites while the OS is in dark mode, and leaves sites with their own dark theme alone. The popup shows whether it is active and can switch it off for a whole domain.
+- **Dark mode:** on by default. Darkens every site that isn't already dark, whatever the OS theme. One switch in the popup turns it off for the whole domain, and that choice is remembered.
+- **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion and Linear to start with) after 10 seconds. The popup suggests switches for the current tab: the whole site, this subdomain, or this section. "Keep open" or typing on the page cancels it.
 
 ## Install
 

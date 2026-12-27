@@ -12,6 +12,9 @@ const PAGES = {
   "/media": "<style>@media (prefers-color-scheme: dark) { body { background: #111 } }</style><body>x",
   "/meta": '<meta name="color-scheme" content="light dark"><body>x',
   "/div": '<body><div style="position: fixed; inset: 0; background: #111">x</div>',
+  "/oklch-light": "<style>body { background: oklch(1 0 0) }</style><body>x",
+  "/oklch-dark": "<style>body { background: oklch(0.2 0 0) }</style><body>x",
+  "/dialog": "<body><dialog>x</dialog><script>document.querySelector('dialog').showModal()</script>",
   "/toggle": "<style>body { background: #fff; transition: background .3s } .d body { background: #111 }</style><body>x",
 };
 const dir = mkdtempSync(join(tmpdir(), "chrome-utils-"));
@@ -27,6 +30,7 @@ before(async () => {
   await context.route(/^https?:/, (route) =>
     route.fulfill({
       contentType: "text/html",
+      headers: { "content-security-policy": "style-src 'unsafe-inline'; script-src 'unsafe-inline'; require-trusted-types-for 'script'" },
       body: `<!doctype html>${PAGES[new URL(route.request().url()).pathname] ?? "<body>page"}`,
     }),
   );
@@ -64,6 +68,7 @@ async function popupFor(page) {
   await sleep(300);
   return popup;
 }
+const suggestions = (popup) => popup.locator("#suggestions label").allInnerTexts();
 const click = (popup, selector) => popup.evaluate((s) => document.querySelector(s).click(), selector);
 
 test("closes hand-off tabs, not the web apps", async () => {
@@ -86,24 +91,91 @@ test("typing keeps the tab open", async () => {
   assert.equal(await closes(page), false);
 });
 
-test("a suggested rule applies right away", async () => {
+test("one switch auto-closes the whole site, starting with the current tab", async () => {
+  const background = await open("https://example.com/other");
   const page = await open("https://zoom.example.com/j/123/start?pwd=x");
   const popup = await popupFor(page);
-  await click(popup, "#suggestions button");
+  assert.deepEqual(await suggestions(popup), [
+    "All of example.com", "Only zoom.example.com", "Only example.com/j",
+  ]);
+  await click(popup, "#suggestions input");
   assert.equal(await closes(page), true);
+  // Tabs you aren't looking at stay until they load something new.
+  assert.equal(await closes(background), false);
+  await background.reload();
+  assert.equal(await closes(background), true);
+  assert.equal(await closes(await open("https://example.com/")), true);
+  await popup.close();
+});
+
+test("switching a rule off stops the countdown", async () => {
+  await worker.evaluate(() => chrome.storage.local.set({ delay: 3 }));
+  const page = await open("https://acme.slack.com/archives/C1");
+  const popup = await popupFor(page);
+  const box = popup.locator('#suggestions input[value="*.slack.com/archives/*"]');
+  assert.equal(await box.isChecked(), true);
+  await box.evaluate((el) => el.click());
+  await sleep(3000);
+  assert.equal(page.isClosed(), false);
+  await box.evaluate((el) => el.click());
+  await worker.evaluate(() => chrome.storage.local.set({ delay: 1 }));
+  assert.equal(await closes(page), true);
+  await popup.close();
+});
+
+test("sites can be typed in and removed", async () => {
+  const page = await open("https://a.site.com/light");
+  const popup = await popupFor(page);
+  const type = async (text) => {
+    await popup.evaluate((t) => {
+      document.querySelector("#custom").value = t;
+      document.querySelector("#add").requestSubmit();
+    }, text);
+    await sleep(200);
+  };
+  await type("*.com");
+  assert.match(await popup.textContent("#error"), /Enter a site/);
+  await type("typed.com");
+  assert.equal(await closes(await open("https://sub.typed.com/a?b")), true);
+  await click(popup, '[aria-label="Remove typed.com"]');
+  assert.equal(await closes(await open("https://sub.typed.com/a?b")), false);
   await popup.close();
 });
 
 test("darkens light pages and leaves dark ones alone", async () => {
   const page = await open("https://a.site.com/light");
   assert.equal(await darkened(page), true);
-  for (const path of ["/media", "/meta", "/div"]) {
+  await page.goto("https://a.site.com/oklch-light");
+  assert.equal(await darkened(page), true);
+  for (const path of ["/media", "/meta", "/div", "/oklch-dark"]) {
     await page.goto(`https://a.site.com${path}`);
     assert.equal(await darkened(page), false, path);
   }
 });
 
-test("follows the OS and the site's own theme switch", async () => {
+test("darkens dialogs, which the page's filter can't reach", async () => {
+  const page = await open("https://a.site.com/dialog");
+  assert.equal(await darkened(page), true);
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector("dialog")).filter), "none");
+});
+
+test("is dark from the first paint", async () => {
+  const page = await open("about:blank");
+  await page.addInitScript(() =>
+    requestAnimationFrame(function first() {
+      if (!document.body) return requestAnimationFrame(first);
+      // Runs after the extension's own check in the same frame, or one frame later.
+      requestAnimationFrame(() => (window.firstFilter = getComputedStyle(document.documentElement).filter));
+    }),
+  );
+  for (const host of ["first-visit.com", "first-visit.com"]) {
+    await page.goto(`https://${host}/light`);
+    await sleep(300);
+    assert.notEqual(await page.evaluate(() => window.firstFilter), "none");
+  }
+});
+
+test("is on whatever the OS theme, and follows the site's own theme switch", async () => {
   const page = await open("https://a.site.com/toggle");
   assert.equal(await darkened(page), true);
   await page.evaluate(() => (document.documentElement.className = "d"));
@@ -111,7 +183,9 @@ test("follows the OS and the site's own theme switch", async () => {
   await page.evaluate(() => (document.documentElement.className = ""));
   assert.equal(await darkened(page), true);
   await page.emulateMedia({ colorScheme: "light" });
-  assert.equal(await darkened(page), false);
+  assert.equal(await darkened(page), true);
+  await page.goto("https://a.site.com/media");
+  assert.equal(await darkened(page), true);
 });
 
 test("popup shows status and switches off the whole domain", async () => {
@@ -119,21 +193,31 @@ test("popup shows status and switches off the whole domain", async () => {
   const unrelated = await open("https://other.com/light");
   const page = await open("https://a.site.com/light");
   const popup = await popupFor(page);
-  assert.match(await popup.innerText("#dark-status"), /^Active/);
+  assert.match(await popup.innerText("#dark-status"), /^On for all of site\.com/);
   await click(popup, "#dark");
   assert.equal(await darkened(page), false);
   assert.equal(await darkened(other), false);
   assert.equal(await darkened(unrelated), true);
-  assert.match(await popup.innerText("#dark-status"), /^Off/);
+  await page.goto("https://c.site.com/other/path"); // remembered everywhere on the domain
+  assert.equal(await darkened(page), false);
+  assert.match(await popup.innerText("#dark-status"), /^Off for all of site\.com/);
 });
 
 test("reloads itself when files change on disk", { timeout: 60_000 }, async () => {
+  const light = await open("https://already-open.com/light");
+  const kept = await open("https://acme.slack.com/archives/KEPT");
+  await kept.keyboard.type("a");
   const stopped = new Promise((resolve) => worker.once("close", resolve));
   appendFileSync(join(dir, "rules.js"), "\n// changed\n");
   await stopped; // within 30 seconds
   await sleep(1500);
   // Settings survive, and the new files are now the ones loaded.
-  const popup = await open(`chrome-extension://${id}/popup.html`);
+  // Tabs that were already open keep working without a refresh, and stay open.
+  const popup = await popupFor(light);
+  assert.match(await popup.innerText("#dark-status"), /^On/);
+  await click(popup, "#dark");
+  assert.equal(await darkened(light), false);
+  assert.equal(kept.isClosed(), false);
   assert.equal(await popup.inputValue("#delay"), "1");
   const { loaded } = await popup.evaluate(() => chrome.storage.session.get("loaded"));
   assert.match(loaded, /\/\/ changed/);
