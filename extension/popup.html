@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sébastien's chrome utils</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 340px; margin: 14px; font: 14px system-ui; }
+  h1 { font-size: 15px; margin: 0 0 12px; }
+  h2 { font-size: 13px; margin: 16px 0 6px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  li { display: flex; gap: 8px; align-items: center; }
+  code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+  form { display: flex; gap: 8px; margin-top: 8px; }
+  #custom { flex: 1; min-width: 0; }
+  #delay { width: 56px; }
+  p { margin: 0 0 6px; }
+  button, input { font: inherit; }
+</style>
+<h1>Sébastien's chrome utils</h1>
+<label>Close matching tabs after <input type="number" id="delay" min="1" max="600"> seconds</label>
+<section id="suggest">
+  <h2>Auto-close pages like this one</h2>
+  <ul id="suggestions"></ul>
+</section>
+<h2>Auto-close rules</h2>
+<ul id="rules"></ul>
+<form id="add">
+  <input id="custom" placeholder="example.com/open/*" aria-label="Custom rule" required>
+  <button>Add</button>
+</form>
+<h2>Dark mode</h2>
+<p id="dark-status" role="status"></p>
+<label><input type="checkbox" id="dark"> Allow on all of <span id="dark-domain">this site</span></label>
+<script src="rules.js"></script>
+<script type="module" src="popup.js"></script>
+</html>
