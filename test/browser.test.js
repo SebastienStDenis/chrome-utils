@@ -215,8 +215,8 @@ test("says when there is a new version", async () => {
     await sleep(200);
     return worker.evaluate(() => chrome.action.getBadgeText({}));
   };
-  assert.equal(await release("v999.10"), "New");
-  assert.match(await popup.innerText("#update"), /^Version 999\.10 is out/);
+  assert.equal(await release("v9999.10"), "New");
+  assert.match(await popup.innerText("#update"), /^Version 9999\.10 is out/);
   const { version } = await popup.evaluate(() => chrome.runtime.getManifest());
   assert.equal(await release(`v${version}`), "");
   assert.equal(await popup.isVisible("#update"), false);
@@ -226,6 +226,7 @@ test("says when there is a new version", async () => {
 test("reloads itself when files change on disk", { timeout: 60_000 }, async () => {
   const light = await open("https://already-open.com/light");
   const kept = await open("https://acme.slack.com/archives/KEPT");
+  await kept.waitForSelector("chrome-utils-toast");
   await kept.keyboard.type("a");
   const stopped = new Promise((resolve) => worker.once("close", resolve));
   appendFileSync(join(dir, "rules.js"), "\n// changed\n");

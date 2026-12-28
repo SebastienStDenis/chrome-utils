@@ -28,18 +28,5 @@ jobs:
       - run: npm run lint
       - run: npx playwright install --with-deps chromium
       - run: npm test
-      # The version is committed because Chrome loads the extension from a clone,
-      # and compares it with the latest release. This push doesn't start another run.
-      - name: Set the version
-        run: |
-          git pull --ff-only origin main
-          version="1.$(($(git rev-list --count HEAD) + 1))"
-          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" extension/manifest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Release $version" extension/manifest.json
-          git push origin HEAD:main
-          echo "version=$version" >> "$GITHUB_ENV"
       - run: make zip
-      - name: Publish
-        run: gh release create "v$version" dist/sebastiens-chrome-utils.zip --target "$(git rev-parse HEAD)" --generate-notes
+      - run: gh release create "v$(jq -r .version dist/extension/manifest.json)" dist/sebastiens-chrome-utils.zip --target "$GITHUB_SHA" --generate-notes
