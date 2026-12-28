@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sébastien's chrome utils",
-  "version": "0.4.0",
+  "version": "1.11",
   "description": "Dark mode for every site, and auto-close for the tabs you never need to see again.",
   "minimum_chrome_version": "121",
   "icons": {
