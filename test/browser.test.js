@@ -203,6 +203,26 @@ test("popup shows status and switches off the whole domain", async () => {
   assert.match(await popup.innerText("#dark-status"), /^Off for all of site\.com/);
 });
 
+test("says when there is a new version", async () => {
+  const popup = await popupFor(await open("https://a.site.com/light"));
+  const release = async (tag_name) => {
+    await worker.evaluate(async (body) => {
+      const real = globalThis.fetch;
+      globalThis.fetch = async () => Response.json(body);
+      await globalThis.checkForUpdate();
+      globalThis.fetch = real;
+    }, { tag_name });
+    await sleep(200);
+    return worker.evaluate(() => chrome.action.getBadgeText({}));
+  };
+  assert.equal(await release("v999.10"), "New");
+  assert.match(await popup.innerText("#update"), /^Version 999\.10 is out/);
+  const { version } = await popup.evaluate(() => chrome.runtime.getManifest());
+  assert.equal(await release(`v${version}`), "");
+  assert.equal(await popup.isVisible("#update"), false);
+  await popup.close();
+});
+
 test("reloads itself when files change on disk", { timeout: 60_000 }, async () => {
   const light = await open("https://already-open.com/light");
   const kept = await open("https://acme.slack.com/archives/KEPT");

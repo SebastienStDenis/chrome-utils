@@ -52,6 +52,11 @@ if (url) {
 const DELAYS = [3, 5, 10, 30, 60];
 
 async function render() {
+  const version = await newVersion();
+  $("update").hidden = !version;
+  $("update").href = `https://github.com/${RELEASES}`;
+  $("update").textContent = `Version ${version} is out. Run “make update”.`;
+
   const { rules, delay } = await store.get(DEFAULTS);
 
   const all = rules.includes(wholeSite);
