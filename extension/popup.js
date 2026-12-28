@@ -14,8 +14,19 @@ async function setRules(change) {
   const { rules } = await store.get(DEFAULTS);
   await store.set({ rules: [...new Set(change(rules))] });
 }
+// Asks the page something, without waiting long: it may be too busy to answer.
+// "blocked" means Chrome keeps extensions out, as on its own web store.
+function askPage(message, onLate) {
+  const answer = chrome.tabs.sendMessage(tab.id, message).catch(() => "blocked");
+  let late = false;
+  answer.then((value) => late && onLate?.(value));
+  return Promise.race([answer, new Promise((resolve) => setTimeout(() => {
+    late = true;
+    resolve("busy");
+  }, 300))]);
+}
 // Lets a new rule apply to this tab right away, while other open tabs stay.
-const applyHere = () => url && chrome.tabs.sendMessage(tab.id, "adding-rule").catch(() => {});
+const applyHere = () => url && askPage("adding-rule");
 
 // Rules covering this page, broadest first: suggestions, and those in `known`.
 function rulesHere(known) {
@@ -50,7 +61,7 @@ function choiceList(list, openers, rules, onPick) {
 
 const key = url && darkKey(url.hostname);
 // What the page says: "active", "off", "site-dark", "forced" (darkened although
-// it looks dark), "os-light", or "blocked".
+// it looks dark), "os-light", or "blocked". "busy" if it hasn't answered yet.
 let darkState;
 
 function renderDark(choice) {
@@ -62,7 +73,7 @@ function renderDark(choice) {
   $("dark").hidden = !!reason;
   $("dark").ariaChecked = String(choice !== "off");
   $("dark-force").hidden = darkState !== "site-dark";
-  $("dark-status").textContent = reason || (choice === "off" ? "Off" : "On");
+  $("dark-status").textContent = reason || (choice === "off" ? "Off" : darkState === "busy" ? "Waiting for the page" : "On");
 }
 $("dark").onclick = async () => {
   if ($("dark").ariaChecked === "false") return store.remove(key);
@@ -194,8 +205,10 @@ if (url) {
     darkState = m.dark;
     render();
   });
-  // No answer means Chrome keeps extensions out, as on its own web store.
-  darkState = await chrome.tabs.sendMessage(tab.id, "dark-state").catch(() => "blocked");
+  darkState = await askPage("dark-state", (state) => {
+    darkState = state;
+    render();
+  });
 } else {
   $("site").textContent = "Chrome utils";
   $("favicon").src = "icons/32.png";
