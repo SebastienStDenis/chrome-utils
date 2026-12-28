@@ -354,8 +354,8 @@ test("says when there is a new version", async () => {
     await sleep(200);
     return worker.evaluate(() => chrome.action.getBadgeText({}));
   };
-  assert.equal(await release("v999.10"), "New");
-  assert.match(await popup.innerText("#update"), /^Version 999\.10 is out/);
+  assert.equal(await release("v9999.10"), "New");
+  assert.match(await popup.innerText("#update"), /^Version 9999\.10 is out/);
   const { version } = await popup.evaluate(() => chrome.runtime.getManifest());
   assert.equal(await release(`v${version}`), "");
   assert.equal(await popup.isVisible("#update"), false);

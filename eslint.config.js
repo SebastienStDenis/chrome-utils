@@ -10,7 +10,7 @@ const shared = [
 ];
 
 export default [
-  { ignores: ["dist/"] },
+  { ignores: ["dist/", "installed*/"] },
   js.configs.recommended,
   { files: ["*.js"], languageOptions: { globals: globals.node } },
   // Tests also contain functions that run inside the browser.
