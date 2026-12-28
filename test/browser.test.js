@@ -223,6 +223,20 @@ test("says when there is a new version", async () => {
   await popup.close();
 });
 
+test("notifies once per version", async () => {
+  const shown = (latest) => worker.evaluate(async (latest) => {
+    await chrome.storage.local.set({ latest });
+    await globalThis.notifyOnce();
+    const ids = Object.keys(await chrome.notifications.getAll());
+    await chrome.notifications.clear("update");
+    return ids;
+  }, latest);
+  assert.deepEqual(await shown("9999.1"), ["update"]);
+  assert.deepEqual(await shown("9999.1"), []);
+  assert.deepEqual(await shown("9999.2"), ["update"]);
+  assert.deepEqual(await shown("1.0"), []);
+});
+
 test("reloads itself when files change on disk", { timeout: 60_000 }, async () => {
   const light = await open("https://already-open.com/light");
   const kept = await open("https://acme.slack.com/archives/KEPT");

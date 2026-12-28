@@ -1,5 +1,10 @@
 importScripts("update.js");
 
+chrome.notifications.onClicked.addListener((id) => {
+  chrome.tabs.create({ url: `https://github.com/${RELEASES}` });
+  chrome.notifications.clear(id);
+});
+
 // Lets dark.js remember, until Chrome quits, which sites it darkened.
 chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" });
 
@@ -55,7 +60,7 @@ if (!chrome.runtime.getManifest().update_url) {
     if (!alarm) chrome.alarms.create("update", { when: Date.now(), periodInMinutes: 60 });
   });
   chrome.alarms.onAlarm.addListener(({ name }) => {
-    const run = name === "update" ? checkForUpdate : reloadIfChanged;
+    const run = name === "update" ? () => checkForUpdate().then(notifyOnce) : reloadIfChanged;
     run().catch(() => {}); // retry next time
   });
   reloadIfChanged().catch(() => {});

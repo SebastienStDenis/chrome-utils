@@ -15,3 +15,17 @@ async function checkForUpdate() {
   const { tag_name } = await response.json();
   await chrome.storage.local.set({ latest: tag_name.replace(/^v/, "") });
 }
+
+// A desktop notification, once per version, for when the toolbar icon is hidden.
+async function notifyOnce() {
+  const version = await newVersion();
+  const { notified } = await chrome.storage.local.get("notified");
+  if (!version || version === notified) return;
+  await chrome.notifications.create("update", {
+    type: "basic",
+    iconUrl: "icons/128.png",
+    title: `Chrome utils ${version} is out`,
+    message: "Run “make update” to get it. Click to see what's new.",
+  });
+  await chrome.storage.local.set({ notified: version });
+}
