@@ -5,7 +5,7 @@ const inBrowser = { ...globals.browser, ...globals.webextensions, navigation: "r
 // Defined in rules.js and update.js, and used by the scripts loaded after it.
 const shared = [
   "DEFAULTS", "clean", "parseRule", "matches", "isSuffix", "isLocal", "domain", "darkKey", "suggest", "label", "toRule",
-  "RELEASES", "newVersion", "checkForUpdate",
+  "RELEASES", "newVersion", "checkForUpdate", "notifyOnce",
 ];
 
 export default [
