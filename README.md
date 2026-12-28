@@ -25,4 +25,4 @@ Edit files in `extension/`. Chrome reloads the extension within 30 seconds of a 
 
 ## Release
 
-There is nothing to run. Merges into `main` that change `extension/` publish a [release](https://github.com/SebastienStDenis/chrome-utils/releases) with a zip, once the tests pass. The version comes from the number of commits on `main`, and the release commits it to `manifest.json`.
+There is nothing to run. Merges into `main` that change `extension/` publish a [release](https://github.com/SebastienStDenis/chrome-utils/releases) with a zip, once the tests pass. The version is the number of commits on `main`, such as 1.12. It is in `extension/version.txt`, which `make` writes and git ignores, so `chrome://extensions` shows an older one.

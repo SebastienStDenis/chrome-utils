@@ -55,7 +55,8 @@ if (!chrome.runtime.getManifest().update_url) {
     if (!alarm) chrome.alarms.create("update", { when: Date.now(), periodInMinutes: 60 });
   });
   chrome.alarms.onAlarm.addListener(({ name }) => {
-    const run = name === "update" ? checkForUpdate : reloadIfChanged;
+    // The badge can also change when only version.txt did.
+    const run = name === "update" ? checkForUpdate : () => reloadIfChanged().then(showBadge);
     run().catch(() => {}); // retry next time
   });
   reloadIfChanged().catch(() => {});
