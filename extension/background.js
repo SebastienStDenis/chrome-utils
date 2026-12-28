@@ -27,7 +27,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Self-reload: when loaded unpacked, reload once the files on disk change, so
 // saving an edit or running `git pull` is all it takes to update.
 const FILES = [
-  "manifest.json", "background.js", "rules.js", "closer.js", "dark.js",
+  "manifest.json", "background.js", "rules.js", "closer.js", "images.js", "dark.js",
   "update.js", "popup.html", "popup.css", "popup.js",
 ];
 

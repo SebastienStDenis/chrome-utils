@@ -36,6 +36,7 @@
       "js": [
         "rules.js",
         "closer.js",
+        "images.js",
         "dark.js"
       ],
       "run_at": "document_start"

@@ -15,8 +15,26 @@ const PAGES = {
   "/oklch-light": "<style>body { background: oklch(1 0 0) }</style><body>x",
   "/oklch-dark": "<style>body { background: oklch(0.2 0 0) }</style><body>x",
   "/dialog": "<body><dialog>x</dialog><script>document.querySelector('dialog').showModal()</script>",
+  "/photos": `<style>
+      .cover { height: 200px; background: url(/photo.png) center/cover; color: #fff }
+      .avatar { width: 32px; height: 32px; background: url(/face.jpg) }
+      .icon { width: 32px; height: 32px; background: url(/photo.png) }
+      .side { height: 150px; background: #eee url(/photo.png) no-repeat }
+      .texture { height: 150px; background: url(/texture.png) }
+      .pseudo { height: 150px; position: relative }
+      .pseudo::before { content: ""; position: absolute; inset: 0; background: url(/photo.png) 0/cover }
+      body { background: url(/photo.png) 0/cover }
+    </style><body><div class=cover></div><div class=avatar></div><div class=icon></div>
+    <div class=side></div><div class=texture></div><div class=pseudo></div><img src=/photo.png>`,
+  "/map": `<body><canvas id=map></canvas><canvas id=game></canvas><img class=leaflet-tile src=/photo.png>
+    <img src=/photo.png><iframe src="https://www.google.com/maps/embed?pb=x"></iframe><script>
+      const gl = map.getContext("webgl"); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      const g = game.getContext("2d"); g.fillStyle = "#012"; g.fillRect(0, 0, 999, 999);
+    </script>`,
   "/toggle": "<style>body { background: #fff; transition: background .3s } .d body { background: #111 }</style><body>x",
 };
+// Solid images: 200x100, or 20x10 for the texture.
+const svg = (w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w / 2}"><rect width="100%" height="100%" fill="#38c"/></svg>`;
 const dir = mkdtempSync(join(tmpdir(), "chrome-utils-"));
 let context, worker, id;
 
@@ -27,7 +45,10 @@ before(async () => {
     colorScheme: "dark",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  await context.route(/^https?:/, (route) =>
+  await context.route(/^https?:.*\.(png|jpg)$/, (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: svg(route.request().url().includes("texture") ? 20 : 200) }),
+  );
+  await context.route((url) => /^https?:/.test(url) && !/\.(png|jpg)$/.test(url.pathname), (route) =>
     route.fulfill({
       contentType: "text/html",
       headers: { "content-security-policy": "style-src 'unsafe-inline'; script-src 'unsafe-inline'; require-trusted-types-for 'script'" },
@@ -157,6 +178,45 @@ test("darkens dialogs, which the page's filter can't reach", async () => {
   const page = await open("https://a.site.com/dialog");
   assert.equal(await darkened(page), true);
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector("dialog")).filter), "none");
+});
+
+test("photos in backgrounds keep their colors", async () => {
+  const page = await open("https://a.site.com/photos");
+  assert.equal(await darkened(page), true);
+  const marks = () => page.evaluate(() =>
+    Object.fromEntries([...document.querySelectorAll("body, div")].map((el) =>
+      [el.className || "body", el.getAttribute("data-chrome-utils-image")])));
+  assert.deepEqual(await marks(), {
+    body: "layer layer-before static", cover: "whole", avatar: "whole", icon: null,
+    side: "layer layer-before static", texture: null, pseudo: "whole",
+  });
+  // Added later, and then settled: labels don't keep changing.
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement("div"), { className: "cover" })));
+  await sleep(700);
+  assert.equal(await page.locator("div").last().getAttribute("data-chrome-utils-image"), "whole");
+  await page.evaluate(() => {
+    window.changes = 0;
+    new MutationObserver((c) => (window.changes += c.length)).observe(document, { attributes: true, subtree: true });
+  });
+  await sleep(1200);
+  assert.equal(await page.evaluate(() => window.changes), 0);
+});
+
+test("maps go dark, except satellite photos", async () => {
+  const page = await open("https://a.site.com/map");
+  assert.equal(await darkened(page), true);
+  const restored = (selector) =>
+    page.evaluate((s) => getComputedStyle(document.querySelector(s)).filter !== "none", selector);
+  for (const selector of ["#map", ".leaflet-tile", "iframe"]) assert.equal(await restored(selector), false, selector);
+  for (const selector of ["#game", "img:not([class])"]) assert.equal(await restored(selector), true, selector);
+
+  PAGES["/maps/@1,2,3z"] = PAGES["/map"];
+  await page.goto("https://a.site.com/maps/@1,2,3z");
+  assert.equal(await darkened(page), true);
+  assert.equal(await restored("#map"), false);
+  await page.evaluate(() => history.pushState(0, "", "/maps/@1,2,3z/data=!3m1!1e3"));
+  await sleep(100);
+  assert.equal(await restored("#map"), true);
 });
 
 test("is dark from the first paint", async () => {
