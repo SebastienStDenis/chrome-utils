@@ -94,21 +94,26 @@
     if (document.body) observer.observe(document.body, { attributes: true });
   }
 
-  // Avoid a white flash while the page loads: darken right away if this site
-  // needed it last time, or else check just before the first paint.
+  // Avoid a white flash while the page loads. Darken right away if this site
+  // needed it last time, or else check just before the first paint. That can
+  // come before storage answers, so it assumes dark mode is on, as it usually is.
   async function start() {
+    let skip = false;
+    requestAnimationFrame(function first() {
+      if (skip || state) return;
+      if (!document.body) requestAnimationFrame(first);
+      else if (pageIsLight()) document.documentElement.append(style);
+    });
     const [saved, session] = await Promise.all([
       chrome.storage.local.get(key),
       chrome.storage.session.get(seenKey).catch(() => ({})), // not available yet
     ]);
-    if (state || saved[key] === "off") return;
+    if (state) return;
     seen = session[seenKey];
-    if (seen === "active") document.documentElement.append(style);
-    else if (!seen) requestAnimationFrame(function first() {
-      if (state) return;
-      if (document.body) update();
-      else requestAnimationFrame(first);
-    });
+    const off = saved[key] === "off";
+    skip = off || !!seen;
+    if (off || seen === "site-dark") style.remove();
+    else if (seen) document.documentElement.append(style);
   }
 
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { update(); updateSoon(); });
