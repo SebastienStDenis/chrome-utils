@@ -44,30 +44,39 @@ h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis
 #update { display: block; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; background: var(--tint); color: var(--tint-text); font-weight: 500; text-decoration: none; }
 #update:hover { text-decoration: underline; }
 
-/* The two features: press to turn on or off */
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tile {
-  display: flex; flex-direction: column; align-items: flex-start; min-height: 112px; padding: 14px;
-  border-radius: 20px; background: var(--card); text-align: left;
-}
-.tile:hover { background: linear-gradient(var(--hover), var(--hover)) var(--card); }
-.tile:active { transform: scale(.98); }
-.tile svg { width: 24px; height: 24px; margin-bottom: auto; }
-.title { font-size: 14px; font-weight: 500; }
-.sub { font-size: 12px; line-height: 16px; opacity: .8; }
-.tile[aria-pressed="true"] { background: var(--on); color: var(--on-text); }
-.tile[aria-pressed="true"]:hover { background: linear-gradient(#ffffff1f, #ffffff1f) var(--on); }
+/* This site: one card per feature */
+.card { display: block; width: 100%; margin: 0 0 8px; padding: 0; border-radius: 16px; background: var(--card); overflow: hidden; text-align: left; }
+#site-view .card:last-child { margin-bottom: 0; }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 14px; text-align: left; }
+.row > svg { flex: none; width: 22px; height: 22px; }
+button.row:hover { background: linear-gradient(var(--hover), var(--hover)) var(--card); }
+.text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.title { display: block; font-size: 14px; font-weight: 500; }
+.sub { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.row .link + .icon { margin-left: -10px; margin-right: -6px; }
+.row .icon svg { width: 18px; height: 18px; }
+.link { flex: none; padding: 6px 10px; border-radius: 16px; color: var(--on); font-weight: 500; }
+.link:hover { background: var(--hover); }
+
+.switch { flex: none; position: relative; width: 36px; height: 20px; border: 2px solid var(--muted); border-radius: 10px; }
+.switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+[aria-checked="true"] .switch { border-color: var(--on); background: var(--on); }
+[aria-checked="true"] .switch::before { background: var(--on-text); transform: translateX(16px) scale(1.3); }
+
 /* Nothing to turn on or off here */
-.tile:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); cursor: default; transform: none; }
+button.row:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); cursor: default; }
+button.row:disabled .switch { display: none; }
+#close:has(:disabled) { background: none; }
+#close-add:disabled { border-radius: inherit; }
 
-/* Choices: a list, and a row of short ones */
-#suggestions { border-radius: 16px; background: var(--card); overflow: hidden; }
-#suggestions label { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 14px; cursor: pointer; }
-#suggestions label:hover { background: var(--hover); }
-#suggestions span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#suggestions input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 2px solid var(--muted); border-radius: 50%; cursor: inherit; }
-#suggestions input:checked { border: 5px solid var(--on); }
+#choices { padding: 0 8px 8px; }
+#choices button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 10px 8px 42px; border-radius: 10px; text-align: left; overflow-wrap: anywhere; }
+#choices button:hover { background: var(--hover); }
+#choices span { flex: 1; min-width: 0; }
+#choices svg { flex: none; width: 18px; height: 18px; color: var(--on); visibility: hidden; }
+#choices [aria-current="true"] svg { visibility: visible; }
 
+/* Settings: how long to wait */
 #delay { display: flex; padding: 4px; border-radius: 16px; background: var(--card); }
 #delay label { flex: 1; position: relative; padding: 4px 0; border-radius: 12px; text-align: center; cursor: pointer; }
 #delay label:hover { background: var(--hover); }
@@ -94,11 +103,11 @@ form button:hover { opacity: .9; }
 #error:empty { display: none; }
 
 :focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-#suggestions input:focus-visible { outline-offset: 1px; }
+.card :focus-visible { outline-offset: -2px; }
 
 /* Motion, but not while the popup opens */
-.ready .tile, .ready #delay label { transition: background-color .2s, color .2s, transform .1s; }
-.ready #scope { animation: appear .2s cubic-bezier(.2, 0, 0, 1); }
+.ready .switch, .ready .switch::before, .ready #delay label { transition: background-color .2s, border-color .2s, color .2s, transform .2s; }
+.ready #choices { animation: appear .2s cubic-bezier(.2, 0, 0, 1); }
 .ready main { animation: appear .15s cubic-bezier(.2, 0, 0, 1); }
 @keyframes appear { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -26,56 +26,63 @@ function renderDark(off) {
   const already = darkState === "site-dark";
   const usable = url && darkState !== "blocked";
   $("dark").disabled = already || !usable;
-  $("dark").ariaPressed = String(usable && !already && !off);
+  $("dark").ariaChecked = String(usable && !already && !off);
   $("dark-status").textContent = !usable ? "Not available here" : already ? "Already dark" : off ? "Off" : "On";
 }
 $("dark").onclick = () =>
-  $("dark").ariaPressed === "true" ? store.set({ [key]: "off" }) : store.remove(key);
+  $("dark").ariaChecked === "true" ? store.set({ [key]: "off" }) : store.remove(key);
 
 // --- Auto-close for this site ---
 
-// The rules to pick from: suggestions, and saved rules that cover this page.
+// The rules to pick from: suggestions, and rules that cover this page.
 const choices = [];
-let choice; // the one that turning auto-close on will use
 if (url) {
   const { rules } = await store.get(DEFAULTS);
-  const saved = rules.filter((r) => matches(r, url.href));
-  const builtIn = DEFAULTS.rules.find((r) => matches(r, url.href));
-  const known = [...saved, builtIn].filter(Boolean);
+  const known = [...rules, ...DEFAULTS.rules].filter((r) => matches(r, url.href));
   // Prefer a known rule over a suggestion that reads the same.
   const same = (s) => known.find((r) => label(r) === label(s)) ?? s;
   choices.push(...new Set([...suggest(url.href).map(same), ...known]));
-  choice = builtIn ?? choices[0];
 
   choices.forEach((rule, i) => {
-    const input = element("input", { type: "radio", name: "scope", value: rule });
-    input.onchange = () => useRule(rule);
     const text = i === 0 ? `All of ${label(rule)}` : `Only ${label(rule)}`;
-    $("suggestions").append(element("label", {}, element("span", { textContent: text }), input));
+    const button = element("button", { type: "button", value: rule }, element("span", { textContent: text }));
+    button.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>');
+    button.onclick = () => useRule(rule);
+    $("choices").append(button);
   });
 }
 
 // One choice applies at a time, so it replaces the others.
 async function useRule(rule) {
+  showChoices(false);
   if (rule) await applyHere();
   await setRules((rules) => [...rules.filter((r) => !choices.includes(r)), ...(rule ? [rule] : [])]);
 }
-$("close").onclick = () => useRule($("close").ariaPressed === "true" ? null : choice);
+function showChoices(open) {
+  $("choices").hidden = !open;
+  $("close-add").ariaExpanded = $("close-change").ariaExpanded = String(open);
+}
+$("close-add").onclick = $("close-change").onclick = () => showChoices($("choices").hidden);
+$("close-remove").onclick = () => useRule(null);
 
 function renderClose(rules, delay) {
-  const active = choices.find((r) => rules.includes(r)); // the broadest one
-  if (active) choice = active;
   const usable = url && darkState !== "blocked";
-  $("close").disabled = !usable;
-  $("close").ariaPressed = String(!!active && usable);
-  $("close-status").textContent = !usable ? "Not available here" : active ? `After ${duration(delay)}` : "Off";
-  $("scope").hidden = !active || !usable || choices.length < 2;
-  for (const input of $("suggestions").querySelectorAll("input")) input.checked = input.value === active;
+  const active = usable && choices.find((r) => rules.includes(r)); // the broadest one
+  $("close-add").hidden = !!active;
+  $("close-add").disabled = !usable;
+  $("close-saved").hidden = !active;
+  if (active) {
+    $("close-title").textContent = `Closes after ${short(delay)}`;
+    $("close-status").textContent = label(active);
+  }
+  $("close-change").hidden = choices.length < 2;
+  for (const button of $("choices").children) button.ariaCurrent = String(button.value === active);
 }
 
 // --- Settings for every site ---
 
 const DELAYS = [3, 5, 10, 30, 60];
+const short = (s) => (s % 60 ? `${s}s` : `${s / 60}m`);
 const duration = (s) => (s === 60 ? "1 minute" : s % 60 ? `${s} seconds` : `${s / 60} minutes`);
 
 function renderDelay(delay) {
@@ -85,7 +92,7 @@ function renderDelay(delay) {
     $("delay").replaceChildren(...options.map((s) => {
       const input = element("input", { type: "radio", name: "delay", value: s, ariaLabel: duration(s) });
       input.onchange = () => store.set({ delay: s });
-      return element("label", {}, input, s % 60 ? `${s}s` : `${s / 60}m`);
+      return element("label", {}, input, short(s));
     }));
   }
   for (const input of $("delay").querySelectorAll("input")) input.checked = Number(input.value) === delay;

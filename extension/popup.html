@@ -17,24 +17,36 @@
   <!-- Shown when a newer version is available. -->
   <a id="update" target="_blank" hidden></a>
 
-  <div class="tiles">
-    <button type="button" class="tile" id="dark" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+  <button type="button" class="card row" id="dark" role="switch" aria-checked="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+    <span class="text">
       <span class="title">Dark mode</span>
-      <span class="sub" id="dark-status" role="status"></span>
-    </button>
-    <button type="button" class="tile" id="close" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg>
-      <span class="title">Auto-close</span>
-      <span class="sub" id="close-status" role="status"></span>
-    </button>
-  </div>
+      <span class="sub" id="dark-status"></span>
+    </span>
+    <span class="switch"></span>
+  </button>
 
-  <!-- Shown while auto-close is on and there is more than one way to apply it. -->
-  <fieldset id="scope" hidden>
-    <legend>Tabs to close</legend>
-    <div id="suggestions"></div>
-  </fieldset>
+  <section class="card" id="close" aria-label="Auto-close">
+    <!-- Not added yet -->
+    <button type="button" class="row" id="close-add" aria-expanded="false" aria-controls="choices" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="text title">Add to auto-close</span>
+    </button>
+    <!-- Added -->
+    <div class="row" id="close-saved" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg>
+      <span class="text">
+        <span class="title" id="close-title"></span>
+        <span class="sub" id="close-status"></span>
+      </span>
+      <button type="button" class="link" id="close-change" aria-expanded="false" aria-controls="choices">Change</button>
+      <button type="button" class="icon" id="close-remove" aria-label="Remove from auto-close" title="Remove">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <!-- What to close, shown by "Add" and "Change" -->
+    <div id="choices" hidden></div>
+  </section>
 </main>
 
 <!-- Every site -->

@@ -89,7 +89,7 @@ async function popupFor(page) {
   await sleep(300);
   return popup;
 }
-const suggestions = (popup) => popup.locator("#suggestions label").allInnerTexts();
+const suggestions = (popup) => popup.locator("#choices button").allInnerTexts();
 const click = (popup, selector) => popup.evaluate((s) => document.querySelector(s).click(), selector);
 
 test("closes hand-off tabs, not the web apps", async () => {
@@ -112,16 +112,18 @@ test("typing keeps the tab open", async () => {
   assert.equal(await closes(page), false);
 });
 
-test("one press auto-closes the whole site, starting with the current tab", async () => {
+test("a site can be added to auto-close, starting with the current tab", async () => {
   const background = await open("https://example.com/other");
   const page = await open("https://zoom.example.com/j/123/start?pwd=x");
   const popup = await popupFor(page);
+  assert.equal(await popup.isVisible("#choices"), false);
+  await click(popup, "#close-add");
   assert.deepEqual(await suggestions(popup), [
     "All of example.com", "Only zoom.example.com", "Only example.com/j",
   ]);
-  assert.equal(await popup.isVisible("#scope"), false);
-  await click(popup, "#close");
-  await popup.waitForSelector("#scope");
+  await click(popup, "#choices button");
+  await popup.waitForSelector("#close-saved");
+  assert.equal(await popup.innerText("#close-status"), "example.com");
   assert.equal(await closes(page), true);
   // Tabs you aren't looking at stay until they load something new.
   assert.equal(await closes(background), false);
@@ -135,15 +137,17 @@ test("switching a rule off stops the countdown", async () => {
   await worker.evaluate(() => chrome.storage.local.set({ delay: 3 }));
   const page = await open("https://acme.slack.com/archives/C1");
   const popup = await popupFor(page);
-  assert.equal(await popup.isChecked('#suggestions [value="*.slack.com/archives/*"]'), true);
-  await click(popup, "#close");
+  assert.equal(await popup.innerText("#close-title"), "Closes after 3s");
+  await click(popup, "#close-remove");
+  await popup.waitForSelector("#close-add");
   await sleep(3000);
   assert.equal(page.isClosed(), false);
-  await click(popup, "#close"); // back to the same choice, not the whole site
-  await sleep(200);
-  assert.equal(await popup.isChecked('#suggestions [value="*.slack.com/archives/*"]'), true);
+  await click(popup, '#choices [value="*.slack.com/archives/*"]');
+  await popup.waitForSelector("#close-saved");
   // Another choice replaces it.
-  await click(popup, '#suggestions [value="acme.slack.com/*"]');
+  await click(popup, "#close-change");
+  assert.equal(await popup.getAttribute("#choices [aria-current=true]", "value"), "*.slack.com/archives/*");
+  await click(popup, '#choices [value="acme.slack.com/*"]');
   await sleep(200);
   const { rules } = await worker.evaluate(() => chrome.storage.local.get("rules"));
   assert.deepEqual(rules.filter((r) => r.includes("slack")), ["acme.slack.com/*"]);
@@ -270,7 +274,7 @@ test("popup shows status and switches off the whole domain", async () => {
   await page.goto("https://c.site.com/other/path"); // remembered everywhere on the domain
   assert.equal(await darkened(page), false);
   assert.match(await popup.innerText("#dark-status"), /^Off$/);
-  assert.equal(await popup.getAttribute("#dark", "aria-pressed"), "false");
+  assert.equal(await popup.getAttribute("#dark", "aria-checked"), "false");
   await click(popup, '[aria-label="Remove site.com"]'); // from the list in settings
   assert.equal(await darkened(page), true);
 });
@@ -280,7 +284,7 @@ test("popup doesn't claim credit for sites that are already dark", async () => {
   const popup = await popupFor(page);
   assert.equal(await popup.innerText("#dark-status"), "Already dark");
   assert.equal(await popup.isDisabled("#dark"), true);
-  assert.equal(await popup.getAttribute("#dark", "aria-pressed"), "false");
+  assert.equal(await popup.getAttribute("#dark", "aria-checked"), "false");
   await popup.close();
 });
 
