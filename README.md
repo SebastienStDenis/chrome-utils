@@ -1,8 +1,8 @@
 # Sébastien's chrome utils
 
-A small Chrome extension with no runtime dependencies. Its only network request checks GitHub for a new version.
+A small Chrome extension with no runtime dependencies. It only goes online to check GitHub for a new version, and to read a page's style sheets when they come from another site.
 
-- **Auto Dark Mode:** while your system is in dark mode, darkens every site that isn't already dark. Photos keep their colors and maps go dark. One switch in the popup turns it off for the whole domain, and "Darken anyway" turns it on for a site, or part of one, wrongly seen as already dark. Both choices are remembered.
+- **Auto Dark Mode:** while your system is in dark mode, darkens every site that isn't already dark. Each color changes by what it is for: backgrounds go dark in the same order, text and borders go light enough to read, and colors that already suit a dark page stay exactly as they are. Photos keep their colors and maps go dark. One switch in the popup turns it off for the whole domain, and "Darken anyway" turns it on for a site, or part of one, wrongly seen as already dark. Both choices are remembered.
 - **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion and Linear to start with) after 10 seconds. "Add to auto-close" in the popup adds the whole site, this subdomain, or this section. "Keep open" or typing on the page cancels it.
 
 ## Install
@@ -22,6 +22,8 @@ Chrome can't update the extension from GitHub releases by itself: on macOS and W
 ## Develop
 
 To try changes, load `extension/` in Chrome too, and turn off the installed copy meanwhile. It shows as version 9999 and has its own settings. Chrome reloads the extension within 30 seconds of a save. If you add a file, list it in `FILES` in `background.js`.
+
+Auto Dark Mode is `dark.js` (which pages), `theme.js` (applying it to a page), `sheets.js` (rewriting style sheets), `photos.js` (which backgrounds are photos) and `colors.js` (the palette, where to tune how things look).
 
 `make test` lints the code, runs the unit tests and drives the real extension in Chromium. GitHub does the same on every pull request.
 

@@ -31,10 +31,36 @@ const PAGES = {
       const gl = map.getContext("webgl"); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const g = game.getContext("2d"); g.fillStyle = "#012"; g.fillRect(0, 0, 999, 999);
     </script>`,
+  // The colors of a made-up app, set in all the ways a page can.
+  "/app": `<style>
+      :root { --brand: #1a73e8; --ink: 34 34 34 }
+      body { background: #f5f5f5; color: #222; margin: 0 }
+      header { background: #1b4332; color: #fff } header small { color: #b7e4c7 }
+      .card { background: #fff; border: 1px solid #ddd } .muted { color: #757575 }
+      .link { color: var(--brand) } .var { color: rgb(var(--ink) / .9) }
+      .button { background: var(--bg, transparent) ; color: var(--fg) } .blue { --bg: #1a73e8; --fg: #fff }
+      .pale { --bg: #d2e3fc; --fg: #174ea6 }
+      .amber { background: #ffc107 } .tag { background: #d1fae5; color: #065f46 }
+      .hover:hover { background: rgba(0, 0, 0, .05); color: #900 }
+      footer { background: #212529; color: #adb5bd }
+      @layer x { .layered { background: #eef; color: #224 } }
+      @media (min-width: 1px) { .media { background: #fee } }
+    </style><body><header>Brand <small>sub</small></header><div class=card>Card <p class=muted>muted</p><a class=link>link</a>
+    <span class=var>var</span><button class="button blue">blue</button><button class="button pale">pale</button><b class=amber>amber</b>
+    <b class=tag>tag</b><p class=hover>hover</p><p id=inline style="color: #333; background: #fffbe6">inline</p>
+    <svg width=20 height=20><path id=plain d="M0 0h9v9z"/><path id=filled fill="#333" d="M0 0h9v9z"/></svg>
+    <p class=layered>layered</p><p class=media>media</p><x-shadow></x-shadow></div><footer>Footer</footer><script>
+      const root = document.querySelector("x-shadow").attachShadow({ mode: "closed" });
+      for (const [tag, text] of [["style", "p { color: #224; background: #fff }"], ["p", "shadow"]]) {
+        root.append(Object.assign(document.createElement(tag), { textContent: text }));
+      }
+    </script>`,
+  "/cdn": "<link rel=stylesheet href=https://cdn.other.com/site.css><body><p>x</p>",
   "/toggle": "<style>body { background: #fff; transition: background .3s } .d body { background: #111 }</style><body>x",
 };
 // Solid images: 200x100, or 20x10 for the texture.
 const svg = (w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w / 2}"><rect width="100%" height="100%" fill="#38c"/></svg>`;
+const CDN_CSS = "body { background: #fff } p { color: #111; background: #fafafa }";
 const dir = mkdtempSync(join(tmpdir(), "chrome-utils-"));
 let context, worker, id;
 
@@ -51,10 +77,11 @@ before(async () => {
   await context.route((url) => /^https?:/.test(url) && !/\.(png|jpg)$/.test(url.pathname), (route) =>
     route.fulfill({
       contentType: "text/html",
-      headers: { "content-security-policy": "style-src 'unsafe-inline'; script-src 'unsafe-inline'; require-trusted-types-for 'script'" },
+      headers: { "content-security-policy": "style-src 'unsafe-inline' https://cdn.other.com; script-src 'unsafe-inline'; require-trusted-types-for 'script'" },
       body: `<!doctype html>${PAGES[new URL(route.request().url()).pathname] ?? "<body>page"}`,
     }),
   );
+  await context.route("https://cdn.other.com/site.css", (route) => route.fulfill({ contentType: "text/css", body: CDN_CSS }));
   worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   id = new URL(worker.url()).host;
   await worker.evaluate(() => chrome.storage.local.set({ delay: 1 }));
@@ -79,8 +106,31 @@ async function closes(page) {
 }
 const darkened = async (page) => {
   await sleep(900);
-  return page.evaluate(() => getComputedStyle(document.documentElement).filter !== "none");
+  return page.evaluate(isDarkened);
 };
+// Whether our style sheets are on the page. (Runs in the page.)
+const isDarkened = () => document.adoptedStyleSheets.some((sheet) => sheet.cssRules[0]?.selectorText === "#chrome-utils-dark-sheet");
+// The colors of an element as they show: { text, back, contrast }, where text and
+// back are [red, green, blue, lightness from 0 to 1].
+const colors = (page, selector) => page.evaluate((s) => {
+  const pixel = new OffscreenCanvas(1, 1).getContext("2d");
+  const read = (...layers) => {
+    for (const color of layers) {
+      pixel.fillStyle = color;
+      pixel.fillRect(0, 0, 1, 1);
+    }
+    const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+    const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return [r, g, b, 0.2126 * x + 0.7152 * y + 0.0722 * z];
+  };
+  const el = document.querySelector(s);
+  const backs = [];
+  for (let e = el; e; e = e.parentElement) backs.unshift(getComputedStyle(e).backgroundColor);
+  const back = read(...backs);
+  const text = read(...backs, getComputedStyle(el).color);
+  const [low, high] = [text[3], back[3]].sort((a, b) => a - b);
+  return { text, back, contrast: (high + 0.05) / (low + 0.05) };
+}, selector);
 // The popup, opened in a background tab so that `page` stays the active one.
 async function popupFor(page) {
   const popup = await open(`chrome-extension://${id}/popup.html`);
@@ -187,26 +237,113 @@ test("darkens light pages and leaves dark ones alone", async () => {
   }
 });
 
-test("darkens dialogs, which the page's filter can't reach", async () => {
+test("dialogs go dark too", async () => {
   const page = await open("https://a.site.com/dialog");
   assert.equal(await darkened(page), true);
-  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector("dialog")).filter), "none");
+  assert.ok((await colors(page, "dialog")).back[3] < 0.05);
+});
+
+test("each color changes by what it is for", async () => {
+  const page = await open("https://a.site.com/app");
+  assert.equal(await darkened(page), true);
+  const get = (selector) => colors(page, selector);
+  const rgb = ({ back }) => back.slice(0, 3);
+
+  // Colors that already suit dark mode stay exactly the same, with what's on them.
+  assert.deepEqual(rgb(await get("header")), [27, 67, 50]);
+  assert.deepEqual((await get("header small")).text.slice(0, 3), [183, 228, 199]);
+  assert.deepEqual(rgb(await get(".blue")), [26, 115, 232]);
+  assert.deepEqual((await get(".blue")).text.slice(0, 3), [255, 255, 255]);
+  assert.deepEqual(rgb(await get(".amber")), [255, 193, 7]);
+  assert.deepEqual((await get("footer")).text.slice(0, 3), [173, 181, 189]);
+
+  // Layers keep their order: the page is a bit darker than the cards on it.
+  const [body, card] = [await get("body"), await get(".card")];
+  assert.ok(body.back[3] < card.back[3] && card.back[3] < 0.03);
+  const border = await page.evaluate(() => getComputedStyle(document.querySelector(".card")).borderTopColor);
+  assert.ok(Number(/\d+/.exec(border)[0]) > card.back[0] + 20, border);
+  // Tints keep their hue: a pale green tag is dark green with light green text.
+  const tag = await get(".tag");
+  assert.ok(tag.back[1] > tag.back[0] + 20 && tag.back[3] < 0.05 && tag.text[1] > tag.text[0] + 20);
+  assert.ok((await get(".muted")).text[3] < card.text[3]);
+
+  for (const selector of [
+    "body", "header", "header small", ".card", ".muted", ".link", ".var", ".blue", ".pale", ".amber", ".tag",
+    "#inline", ".layered", ".media", "footer",
+  ]) {
+    const { contrast } = await get(selector);
+    assert.ok(contrast >= 4, `${selector} has a contrast of ${contrast}`);
+  }
+  const fills = await page.evaluate(() => ["plain", "filled"].map((id) => getComputedStyle(document.getElementById(id)).fill));
+  for (const fill of fills) assert.ok(Number(/\d+/.exec(fill)[0]) > 200, fill);
+
+  // Things that show up later.
+  await page.hover(".hover");
+  const hover = await get(".hover");
+  assert.ok(hover.contrast >= 4 && hover.back[3] > card.back[3] && hover.text[0] > hover.text[1]);
+  await page.evaluate(() => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.sheet.insertRule(".new { background: #fff3e0; color: #5d4037 }");
+    const el = document.querySelector("footer").appendChild(document.createElement("p"));
+    el.className = "new";
+    el.textContent = "new";
+    document.querySelector("#inline").style.cssText = "background: #fff; color: #000";
+  });
+  await sleep(100);
+  for (const selector of [".new", "#inline"]) {
+    const { back, contrast } = await get(selector);
+    assert.ok(back[3] < 0.05 && contrast >= 4, selector);
+  }
+  // Nothing is left behind.
+  await page.emulateMedia({ colorScheme: "light" });
+  assert.equal(await darkened(page), false);
+  assert.deepEqual(rgb(await get(".card")), [255, 255, 255]);
+  assert.deepEqual(rgb(await get("#inline")), [255, 255, 255]);
+});
+
+test("closed shadow roots go dark", async () => {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const real = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (options) {
+      return (window.lastRoot = real.call(this, options));
+    };
+  });
+  await page.goto("https://a.site.com/app");
+  await sleep(500);
+  const color = await page.evaluate(() => getComputedStyle(window.lastRoot.querySelector("p")).backgroundColor);
+  assert.equal(color, "rgb(30, 30, 30)");
+});
+
+test("reads style sheets from other sites", async () => {
+  await worker.evaluate((css) => {
+    globalThis.realFetch ??= globalThis.fetch;
+    globalThis.fetch = async (url, ...rest) => (String(url).includes("cdn.other.com") ? new Response(css) : globalThis.realFetch(url, ...rest));
+  }, CDN_CSS);
+  const page = await open("https://a.site.com/cdn");
+  assert.equal(await darkened(page), true);
+  const { back, contrast } = await colors(page, "p");
+  assert.ok(back[3] < 0.05 && contrast > 7);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).opacity), "1");
+  await worker.evaluate(() => (globalThis.fetch = globalThis.realFetch));
 });
 
 test("photos in backgrounds keep their colors", async () => {
   const page = await open("https://a.site.com/photos");
   assert.equal(await darkened(page), true);
-  const marks = () => page.evaluate(() =>
-    Object.fromEntries([...document.querySelectorAll("body, div")].map((el) =>
-      [el.className || "body", el.getAttribute("data-chrome-utils-image")])));
-  assert.deepEqual(await marks(), {
-    body: "layer layer-before static", cover: "whole", avatar: "whole", icon: null,
-    side: "layer layer-before static", texture: null, pseudo: "whole",
+  const { body, ...rest } = await page.evaluate(() =>
+    Object.fromEntries([...document.querySelectorAll("body, div")].map((el) => {
+      const css = getComputedStyle(el);
+      return [el.className || "body", `${css.backgroundImage} ${css.filter} ${css.getPropertyValue("--cu-on").trim()}`];
+    })));
+  assert.match(body, /^linear-gradient.*photo\.png/); // dimmed, as text on it goes light
+  const plain = (file, on) => `url("https://a.site.com/${file}") none ${on}`;
+  assert.deepEqual(rest, {
+    cover: plain("photo.png", "kept"), avatar: plain("face.jpg", "kept"), icon: plain("photo.png", "changed"),
+    side: plain("photo.png", "changed"), texture: plain("texture.png", "changed"), pseudo: "none none kept",
   });
-  // Added later, and then settled: labels don't keep changing.
-  await page.evaluate(() => document.body.append(Object.assign(document.createElement("div"), { className: "cover" })));
-  await sleep(700);
-  assert.equal(await page.locator("div").last().getAttribute("data-chrome-utils-image"), "whole");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("img")).filter), "none");
+  // Once settled, nothing keeps changing.
   await page.evaluate(() => {
     window.changes = 0;
     new MutationObserver((c) => (window.changes += c.length)).observe(document, { attributes: true, subtree: true });
@@ -218,18 +355,18 @@ test("photos in backgrounds keep their colors", async () => {
 test("maps go dark, except satellite photos", async () => {
   const page = await open("https://a.site.com/map");
   assert.equal(await darkened(page), true);
-  const restored = (selector) =>
+  const inverted = (selector) =>
     page.evaluate((s) => getComputedStyle(document.querySelector(s)).filter !== "none", selector);
-  for (const selector of ["#map", ".leaflet-tile", "iframe"]) assert.equal(await restored(selector), false, selector);
-  for (const selector of ["#game", "img:not([class])"]) assert.equal(await restored(selector), true, selector);
+  for (const selector of ["#map", ".leaflet-tile", "iframe"]) assert.equal(await inverted(selector), true, selector);
+  for (const selector of ["#game", "img:not([class])"]) assert.equal(await inverted(selector), false, selector);
 
   PAGES["/maps/@1,2,3z"] = PAGES["/map"];
   await page.goto("https://a.site.com/maps/@1,2,3z");
   assert.equal(await darkened(page), true);
-  assert.equal(await restored("#map"), false);
+  assert.equal(await inverted("#map"), true);
   await page.evaluate(() => history.pushState(0, "", "/maps/@1,2,3z/data=!3m1!1e3"));
   await sleep(100);
-  assert.equal(await restored("#map"), true);
+  assert.equal(await inverted("#map"), false);
 });
 
 test("is dark from the first paint", async () => {
@@ -238,13 +375,13 @@ test("is dark from the first paint", async () => {
     requestAnimationFrame(function first() {
       if (!document.body) return requestAnimationFrame(first);
       // Runs after the extension's own check in the same frame, or one frame later.
-      requestAnimationFrame(() => (window.firstFilter = getComputedStyle(document.documentElement).filter));
+      requestAnimationFrame(() => (window.firstColor = getComputedStyle(document.documentElement).backgroundColor));
     }),
   );
   for (const host of ["first-visit.com", "first-visit.com"]) {
     await page.goto(`https://${host}/light`);
     await sleep(300);
-    assert.notEqual(await page.evaluate(() => window.firstFilter), "none");
+    assert.equal(await page.evaluate(() => window.firstColor), "rgb(30, 30, 30)");
   }
 });
 
@@ -312,17 +449,17 @@ test("popup doesn't claim credit for sites that are already dark", async () => {
 test("handles a domain where only some parts are already dark, like Google", async () => {
   PAGES["/search"] = PAGES["/meta"];
   PAGES["/maps/place"] = PAGES["/light"];
-  PAGES["/app"] = PAGES["/oklch-dark"];
+  PAGES["/panel"] = PAGES["/oklch-dark"];
   const page = await open("about:blank");
   // Records whether the page was darkened at any moment, however briefly.
   await page.addInitScript(() => {
-    window.seenFilters = new Set();
+    window.seenDark = new Set();
     requestAnimationFrame(function look() {
-      if (document.body) window.seenFilters.add(getComputedStyle(document.documentElement).filter !== "none");
+      if (document.body) window.seenDark.add(getComputedStyle(document.documentElement).backgroundColor === "rgb(30, 30, 30)");
       requestAnimationFrame(look);
     });
   });
-  const history = () => page.evaluate(() => [...window.seenFilters]);
+  const history = () => page.evaluate(() => [...window.seenDark]);
   for (let i = 0; i < 2; i++) {
     await page.goto("https://www.mixed.com/search");
     assert.equal(await darkened(page), false);
@@ -332,10 +469,10 @@ test("handles a domain where only some parts are already dark, like Google", asy
     assert.equal((await history()).at(-1), true);
   }
   // Darkening one part anyway leaves the part that really is dark alone.
-  await page.goto("https://www.mixed.com/app");
+  await page.goto("https://www.mixed.com/panel");
   const popup = await popupFor(page);
   await click(popup, "#dark-force");
-  await click(popup, '#dark-choices [value="*.mixed.com/app/*"]');
+  await click(popup, '#dark-choices [value="*.mixed.com/panel/*"]');
   assert.equal(await darkened(page), true);
   await page.goto("https://www.mixed.com/search");
   assert.equal(await darkened(page), false);
