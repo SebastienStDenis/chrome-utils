@@ -8,10 +8,27 @@ chrome.notifications.onClicked.addListener((id) => {
 // Lets dark.js remember, until Chrome quits, which sites it darkened.
 chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" });
 
-chrome.runtime.onMessage.addListener((message, { tab }) => {
+chrome.runtime.onMessage.addListener((message, { tab }, reply) => {
   // Pages can't close their own tab, so closer.js asks us to. Pinned tabs stay.
   if (message === "close-me" && tab && !tab.pinned) chrome.tabs.remove(tab.id);
+  // Pages can't read style sheets and images from other sites, so theme.js asks
+  // us to. They are normally still in the cache.
+  const url = message.read ?? message.readImage;
+  if (!url || !/^https?:/.test(url)) return;
+  readFile(url, !!message.readImage).catch(() => null).then(reply);
+  return true; // replies later
 });
+
+async function readFile(url, isImage) {
+  const response = await fetch(url, { cache: "force-cache", credentials: "omit", signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) return null;
+  if (!isImage) return response.text();
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/") || blob.size > 500_000) return null;
+  let binary = "";
+  for (const byte of new Uint8Array(await blob.arrayBuffer())) binary += String.fromCharCode(byte);
+  return `data:${blob.type};base64,${btoa(binary)}`;
+}
 
 // Chrome only adds page scripts to new pages. After an install or update, start
 // them in the tabs that are already open, so nothing needs a refresh.
@@ -32,8 +49,8 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Self-reload: when loaded unpacked, reload once the files on disk change, so
 // saving an edit or running `git pull` is all it takes to update.
 const FILES = [
-  "manifest.json", "background.js", "rules.js", "closer.js", "images.js", "dark.js",
-  "update.js", "popup.html", "popup.css", "popup.js",
+  "manifest.json", "background.js", "rules.js", "closer.js", "colors.js", "sheets.js",
+  "photos.js", "theme.js", "dark.js", "update.js", "popup.html", "popup.css", "popup.js",
 ];
 
 async function reloadIfChanged() {
