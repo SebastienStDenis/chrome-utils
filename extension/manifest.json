@@ -13,6 +13,7 @@
   "permissions": [
     "storage",
     "alarms",
+    "notifications",
     "scripting",
     "favicon"
   ],

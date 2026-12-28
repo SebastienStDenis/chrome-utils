@@ -6,7 +6,7 @@ const inBrowser = { ...globals.browser, ...globals.webextensions, navigation: "r
 const shared = [
   "DEFAULTS", "clean", "parseRule", "matches", "isSuffix", "isLocal", "domain", "darkKey", "suggest", "label", "toRule",
   "MARK", "luminance", "watchImages",
-  "RELEASES", "newVersion", "checkForUpdate",
+  "RELEASES", "newVersion", "checkForUpdate", "notifyOnce",
 ];
 
 export default [

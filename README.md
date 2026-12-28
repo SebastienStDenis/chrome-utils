@@ -15,7 +15,7 @@ This puts the latest release in `installed/`, which git ignores, and Chrome load
 
 The extension checks for a new release every hour. When there is one, its icon gets a dot and the popup says which version.
 
-To update, run `make update` from any branch or worktree. Chrome reloads the extension within 30 seconds.
+To update, run `make update` from any branch or worktree. Chrome reloads the extension within 30 seconds. You also get a desktop notification once per version, in case the icon is hidden.
 
 Chrome can't update the extension from GitHub releases by itself: on macOS and Windows it only [updates extensions from the Chrome Web Store](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux).
 
