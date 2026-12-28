@@ -4,55 +4,69 @@
 <title>Sébastien's chrome utils</title>
 <link rel="stylesheet" href="popup.css">
 
-<header>
-  <img id="favicon" alt="" width="20" height="20">
-  <h1 id="site"></h1>
-</header>
+<!-- This site -->
+<main id="site-view" hidden>
+  <header>
+    <img id="favicon" alt="" width="20" height="20">
+    <h1 id="site"></h1>
+    <button type="button" class="icon" id="open-settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>
+    </button>
+  </header>
 
-<!-- Shown when a newer version is available. -->
-<a id="update" class="card notice" target="_blank" hidden></a>
+  <!-- Shown when a newer version is available. -->
+  <a id="update" target="_blank" hidden></a>
 
-<p id="empty" class="card note" hidden>Open a website to see its options.</p>
+  <div class="tiles">
+    <button type="button" class="tile" id="dark" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+      <span class="title">Dark mode</span>
+      <span class="sub" id="dark-status" role="status"></span>
+    </button>
+    <button type="button" class="tile" id="close" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg>
+      <span class="title">Auto-close</span>
+      <span class="sub" id="close-status" role="status"></span>
+    </button>
+  </div>
 
-<main id="controls" hidden>
-  <section class="card">
-    <label class="row">
-      <span class="text">
-        <span class="title">Dark mode</span>
-        <span class="sub" id="dark-status" role="status"></span>
-      </span>
-      <input type="checkbox" role="switch" id="dark">
-    </label>
-  </section>
-
-  <section class="card" aria-labelledby="close-title">
-    <div class="row head">
-      <span class="text">
-        <h2 class="title" id="close-title">Auto-close</h2>
-        <span class="sub" id="close-status" role="status"></span>
-      </span>
-    </div>
+  <!-- Shown while auto-close is on and there is more than one way to apply it. -->
+  <fieldset id="scope" hidden>
+    <legend>Tabs to close</legend>
     <div id="suggestions"></div>
-  </section>
+  </fieldset>
 </main>
 
-<details class="card" id="settings">
-  <summary class="row">
-    <span class="title">Auto-close settings</span>
-    <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-  </summary>
-  <label class="row">
-    <span class="text">Close after</span>
-    <select id="delay"></select>
-  </label>
-  <ul id="rules" aria-label="Auto-close list"></ul>
-  <form id="add" novalidate>
-    <input id="custom" placeholder="Add a site, like example.com" aria-label="Add a site"
-      aria-describedby="error" autocomplete="off" spellcheck="false">
-    <button>Add</button>
-  </form>
-  <p id="error" role="alert"></p>
-</details>
+<!-- Every site -->
+<main id="settings-view" hidden>
+  <header>
+    <button type="button" class="icon" id="close-settings" aria-label="Back" title="Back">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <h1>Settings</h1>
+  </header>
+
+  <fieldset>
+    <legend>Auto-close after</legend>
+    <div id="delay"></div>
+  </fieldset>
+
+  <section aria-labelledby="rules-title">
+    <h2 id="rules-title">Auto-close these sites</h2>
+    <ul id="rules"></ul>
+    <form id="add" novalidate>
+      <input id="custom" placeholder="Add a site, like example.com" aria-label="Add a site"
+        aria-describedby="error" autocomplete="off" spellcheck="false">
+      <button>Add</button>
+    </form>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <section id="off" aria-labelledby="off-title" hidden>
+    <h2 id="off-title">Dark mode is off on</h2>
+    <ul id="off-sites"></ul>
+  </section>
+</main>
 
 <script src="rules.js"></script>
 <script src="update.js"></script>

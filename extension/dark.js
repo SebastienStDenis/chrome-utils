@@ -98,10 +98,10 @@
     const off = (await chrome.storage.local.get(key))[key] === "off";
     if (mine !== generation) return; // a newer check has started
     style.remove(); // measure the page's own colors, not ours
-    state = off ? "off" : pageIsLight() ? "active" : "site-dark";
+    state = !pageIsLight() ? "site-dark" : off ? "off" : "active";
     if (state === "active") darken();
     else images.stop();
-    if (!off && state !== seen) {
+    if (state !== "off" && state !== seen) {
       seen = state;
       chrome.storage.session.set({ [seenKey]: seen }).catch(() => {});
     }

@@ -2,8 +2,8 @@
 
 A small Chrome extension with no runtime dependencies. Its only network request checks GitHub for a new version.
 
-- **Dark mode:** on by default. Darkens every site that isn't already dark, whatever the OS theme. Photos keep their colors and maps go dark. One switch in the popup turns it off for the whole domain, and that choice is remembered.
-- **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion and Linear to start with) after 10 seconds. The popup suggests switches for the current tab: the whole site, this subdomain, or this section. "Keep open" or typing on the page cancels it.
+- **Dark mode:** on by default. Darkens every site that isn't already dark, whatever the OS theme. Photos keep their colors and maps go dark. One button in the popup turns it off for the whole domain, and that choice is remembered.
+- **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion and Linear to start with) after 10 seconds. Turn it on from the popup for the whole site, this subdomain, or this section. "Keep open" or typing on the page cancels it.
 
 ## Install
 
