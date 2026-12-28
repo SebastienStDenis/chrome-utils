@@ -1,11 +1,15 @@
-// Darkens every page that isn't already dark. On by default; turning it off is
-// saved per domain, covering every page and subdomain.
+// While the OS is in dark mode, darkens every page that isn't already dark. Each
+// page is judged on its own, so Google Search can be dark already while Google
+// Maps needs darkening. Two choices are saved: "off" for a whole domain, and
+// "force", a list of rules for pages wrongly seen as already dark.
 (() => {
   const ID = "chrome-utils-dark";
   const key = darkKey(location.hostname);
-  const seenKey = `seen:${location.hostname}`;
-  let state; // "active" | "off" | "site-dark"
-  let seen; // what this site was last time: "active" | "site-dark"
+  // Pages are remembered by section, as one site can hold very different apps.
+  const seenKey = () => `seen:${location.hostname}/${location.pathname.split("/")[1]}`;
+  const osDark = matchMedia("(prefers-color-scheme: dark)");
+  let state; // "active" | "off" | "site-dark" | "forced" | "os-light"
+  let seenAt, seen; // what this section was last time: "active" | "site-dark"
   let generation = 0;
   let pending;
 
@@ -58,18 +62,16 @@
     /\/maps\b.*(!1e3\b|,3a,)/.test(location.pathname),
   );
 
-  // With no background set, the browser's own canvas shows through. It is dark
-  // only if the page opts in with color-scheme (via CSS or a meta tag) and
-  // either accepts nothing else or the OS is dark.
+  // With no background set, the browser's own canvas shows through. While the
+  // OS is dark, it is dark if the page opts in with color-scheme (via CSS or a
+  // meta tag).
   function canvasIsLight() {
     // On short pages, <body>'s background covers the canvas below it too.
     const body = document.body && luminance(getComputedStyle(document.body).backgroundColor);
     if (typeof body === "number") return body > 0.5;
     const css = getComputedStyle(document.documentElement).colorScheme;
     const meta = document.querySelector('meta[name="color-scheme"]')?.content ?? "";
-    const scheme = css === "normal" ? meta : css;
-    if (!scheme.includes("dark")) return true;
-    return scheme.includes("light") && !matchMedia("(prefers-color-scheme: dark)").matches;
+    return !(css === "normal" ? meta : css).includes("dark");
   }
 
   function lightAt(x, y) {
@@ -95,15 +97,18 @@
 
   async function update() {
     const mine = ++generation;
-    const off = (await chrome.storage.local.get(key))[key] === "off";
+    const { [key]: choice, force } = await chrome.storage.local.get({ [key]: null, force: [] });
     if (mine !== generation) return; // a newer check has started
     style.remove(); // measure the page's own colors, not ours
-    state = !pageIsLight() ? "site-dark" : off ? "off" : "active";
-    if (state === "active") darken();
+    if (!osDark.matches) state = "os-light";
+    else if (pageIsLight()) state = choice === "off" ? "off" : "active";
+    else state = choice !== "off" && force.some((r) => matches(r, location.href)) ? "forced" : "site-dark";
+    if (state === "active" || state === "forced") darken();
     else images.stop();
-    if (state !== "off" && state !== seen) {
+    if ((state === "active" || state === "site-dark") && (state !== seen || seenKey() !== seenAt)) {
       seen = state;
-      chrome.storage.session.set({ [seenKey]: seen }).catch(() => {});
+      seenAt = seenKey();
+      chrome.storage.session.set({ [seenAt]: seen }).catch(() => {});
     }
     chrome.runtime.sendMessage({ dark: state }).catch(() => {});
   }
@@ -127,6 +132,7 @@
   // needed it last time, or else check just before the first paint. That can
   // come before storage answers, so it assumes dark mode is on, as it usually is.
   async function start() {
+    if (!osDark.matches) return;
     let skip = false;
     requestAnimationFrame(function first() {
       if (skip || state) return;
@@ -134,22 +140,28 @@
       else if (pageIsLight()) darken();
     });
     const [saved, session] = await Promise.all([
-      chrome.storage.local.get(key),
-      chrome.storage.session.get(seenKey).catch(() => ({})), // not available yet
+      chrome.storage.local.get({ [key]: null, force: [] }),
+      chrome.storage.session.get(seenKey()).catch(() => ({})), // not available yet
     ]);
     if (state) return;
-    seen = session[seenKey];
+    seenAt = seenKey();
+    seen = session[seenAt];
     const off = saved[key] === "off";
-    skip = off || !!seen;
-    if (off || seen === "site-dark") {
+    const forced = saved.force.some((r) => matches(r, location.href));
+    skip = off || forced || !!seen;
+    if (!off && (forced || seen === "active")) darken();
+    else if (skip) {
       style.remove();
       images.stop();
-    } else if (seen) darken();
+    }
   }
 
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { update(); updateSoon(); });
-  navigation.addEventListener("currententrychange", markPhotoMap);
-  chrome.storage.onChanged.addListener((c) => key in c && update());
+  osDark.addEventListener("change", () => { update(); updateSoon(); });
+  navigation.addEventListener("currententrychange", () => {
+    markPhotoMap();
+    if (seenKey() !== seenAt) updateSoon(); // another part of the site, without a page load
+  });
+  chrome.storage.onChanged.addListener((c) => (key in c || c.force) && update());
   chrome.runtime.onMessage.addListener((m, _, reply) => { if (m === "dark-state") reply(state); });
   if (document.readyState === "loading") {
     start();

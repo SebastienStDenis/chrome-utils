@@ -248,17 +248,24 @@ test("is dark from the first paint", async () => {
   }
 });
 
-test("is on whatever the OS theme, and follows the site's own theme switch", async () => {
+test("follows the OS theme and the site's own theme switch", async () => {
   const page = await open("https://a.site.com/toggle");
   assert.equal(await darkened(page), true);
   await page.evaluate(() => (document.documentElement.className = "d"));
   assert.equal(await darkened(page), false);
   await page.evaluate(() => (document.documentElement.className = ""));
   assert.equal(await darkened(page), true);
+  const popup = await popupFor(page);
   await page.emulateMedia({ colorScheme: "light" });
+  assert.equal(await darkened(page), false);
+  assert.match(await popup.innerText("#dark-status"), /system is in light mode/);
+  assert.equal(await popup.isVisible("#dark"), false);
+  await page.goto("https://a.site.com/light");
+  assert.equal(await darkened(page), false);
+  await page.emulateMedia({ colorScheme: "dark" });
   assert.equal(await darkened(page), true);
-  await page.goto("https://a.site.com/media");
-  assert.equal(await darkened(page), true);
+  assert.equal(await popup.innerText("#dark-status"), "On");
+  await popup.close();
 });
 
 test("popup shows status and switches off the whole domain", async () => {
@@ -283,8 +290,55 @@ test("popup doesn't claim credit for sites that are already dark", async () => {
   const page = await open("https://dark.com/oklch-dark");
   const popup = await popupFor(page);
   assert.equal(await popup.innerText("#dark-status"), "Already dark");
-  assert.equal(await popup.isDisabled("#dark"), true);
-  assert.equal(await popup.getAttribute("#dark", "aria-checked"), "false");
+  assert.equal(await popup.isVisible("#dark"), false);
+  // Unless you say it isn't.
+  const other = await open("https://sub.dark.com/oklch-dark");
+  await page.bringToFront();
+  await click(popup, "#dark-force");
+  await click(popup, "#dark-choices button"); // all of dark.com
+  assert.equal(await darkened(page), true);
+  assert.equal(await darkened(other), true);
+  assert.equal(await popup.innerText("#dark-status"), "On");
+  await page.emulateMedia({ colorScheme: "light" });
+  assert.equal(await darkened(page), false);
+  await page.emulateMedia({ colorScheme: "dark" });
+  assert.equal(await darkened(page), true);
+  await click(popup, "#dark");
+  assert.equal(await darkened(page), false);
+  assert.equal(await popup.innerText("#dark-status"), "Already dark");
+  await popup.close();
+});
+
+test("handles a domain where only some parts are already dark, like Google", async () => {
+  PAGES["/search"] = PAGES["/meta"];
+  PAGES["/maps/place"] = PAGES["/light"];
+  PAGES["/app"] = PAGES["/oklch-dark"];
+  const page = await open("about:blank");
+  // Records whether the page was darkened at any moment, however briefly.
+  await page.addInitScript(() => {
+    window.seenFilters = new Set();
+    requestAnimationFrame(function look() {
+      if (document.body) window.seenFilters.add(getComputedStyle(document.documentElement).filter !== "none");
+      requestAnimationFrame(look);
+    });
+  });
+  const history = () => page.evaluate(() => [...window.seenFilters]);
+  for (let i = 0; i < 2; i++) {
+    await page.goto("https://www.mixed.com/search");
+    assert.equal(await darkened(page), false);
+    assert.deepEqual(await history(), [false]);
+    await page.goto("https://www.mixed.com/maps/place");
+    assert.equal(await darkened(page), true);
+    assert.equal((await history()).at(-1), true);
+  }
+  // Darkening one part anyway leaves the part that really is dark alone.
+  await page.goto("https://www.mixed.com/app");
+  const popup = await popupFor(page);
+  await click(popup, "#dark-force");
+  await click(popup, '#dark-choices [value="*.mixed.com/app/*"]');
+  assert.equal(await darkened(page), true);
+  await page.goto("https://www.mixed.com/search");
+  assert.equal(await darkened(page), false);
   await popup.close();
 });
 

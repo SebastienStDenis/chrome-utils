@@ -17,14 +17,19 @@
   <!-- Shown when a newer version is available. -->
   <a id="update" target="_blank" hidden></a>
 
-  <button type="button" class="card row" id="dark" role="switch" aria-checked="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
-    <span class="text">
-      <span class="title">Dark mode</span>
-      <span class="sub" id="dark-status"></span>
-    </span>
-    <span class="switch"></span>
-  </button>
+  <section class="card" id="dark-card" aria-labelledby="dark-title">
+    <div class="row">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+      <span class="text">
+        <span class="title" id="dark-title">Auto Dark Mode</span>
+        <span class="sub" id="dark-status" role="status"></span>
+      </span>
+      <!-- For pages wrongly seen as already dark -->
+      <button type="button" class="link" id="dark-force" aria-expanded="false" aria-controls="dark-choices" hidden>Darken anyway</button>
+      <button type="button" class="switch" id="dark" role="switch" aria-checked="false" aria-labelledby="dark-title"></button>
+    </div>
+    <div class="choices" id="dark-choices" hidden></div>
+  </section>
 
   <section class="card" id="close" aria-label="Auto-close">
     <!-- Not added yet -->
@@ -45,7 +50,7 @@
       </button>
     </div>
     <!-- What to close, shown by "Add" and "Change" -->
-    <div id="choices" hidden></div>
+    <div class="choices" id="choices" hidden></div>
   </section>
 </main>
 
@@ -75,8 +80,13 @@
   </section>
 
   <section id="off" aria-labelledby="off-title" hidden>
-    <h2 id="off-title">Dark mode is off on</h2>
+    <h2 id="off-title">Auto Dark Mode is off on</h2>
     <ul id="off-sites"></ul>
+  </section>
+
+  <section id="force" aria-labelledby="force-title" hidden>
+    <h2 id="force-title">Always darken</h2>
+    <ul id="force-sites"></ul>
   </section>
 </main>
 

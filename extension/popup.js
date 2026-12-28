@@ -17,53 +17,83 @@ async function setRules(change) {
 // Lets a new rule apply to this tab right away, while other open tabs stay.
 const applyHere = () => url && chrome.tabs.sendMessage(tab.id, "adding-rule").catch(() => {});
 
-// --- Dark mode for this site ---
-
-const key = url && darkKey(url.hostname);
-let darkState; // what the page says: "active", "off", "site-dark", or "blocked"
-
-function renderDark(off) {
-  const already = darkState === "site-dark";
-  const usable = url && darkState !== "blocked";
-  $("dark").disabled = already || !usable;
-  $("dark").ariaChecked = String(usable && !already && !off);
-  $("dark-status").textContent = !usable ? "Not available here" : already ? "Already dark" : off ? "Off" : "On";
-}
-$("dark").onclick = () =>
-  $("dark").ariaChecked === "true" ? store.set({ [key]: "off" }) : store.remove(key);
-
-// --- Auto-close for this site ---
-
-// The rules to pick from: suggestions, and rules that cover this page.
-const choices = [];
-if (url) {
-  const { rules } = await store.get(DEFAULTS);
-  const known = [...rules, ...DEFAULTS.rules].filter((r) => matches(r, url.href));
+// Rules covering this page, broadest first: suggestions, and those in `known`.
+function rulesHere(known) {
+  if (!url) return [];
+  const here = known.filter((r) => matches(r, url.href));
   // Prefer a known rule over a suggestion that reads the same.
-  const same = (s) => known.find((r) => label(r) === label(s)) ?? s;
-  choices.push(...new Set([...suggest(url.href).map(same), ...known]));
+  const same = (s) => here.find((r) => label(r) === label(s)) ?? s;
+  return [...new Set([...suggest(url.href).map(same), ...here])];
+}
 
-  choices.forEach((rule, i) => {
+// Lists rules to pick from inside `list`, which `openers` show and hide.
+function choiceList(list, openers, rules, onPick) {
+  const show = (open) => {
+    list.hidden = !open;
+    for (const opener of openers) opener.ariaExpanded = String(open);
+  };
+  list.append(...rules.map((rule, i) => {
     const text = i === 0 ? `All of ${label(rule)}` : `Only ${label(rule)}`;
     const button = element("button", { type: "button", value: rule }, element("span", { textContent: text }));
     button.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>');
-    button.onclick = () => useRule(rule);
-    $("choices").append(button);
-  });
+    button.onclick = () => {
+      show(false);
+      onPick(rule);
+    };
+    return button;
+  }));
+  for (const opener of openers) opener.onclick = () => show(list.hidden);
+  return show;
 }
+
+// --- Auto Dark Mode for this site ---
+
+const key = url && darkKey(url.hostname);
+// What the page says: "active", "off", "site-dark", "forced" (darkened although
+// it looks dark), "os-light", or "blocked".
+let darkState;
+
+function renderDark(choice) {
+  const reason = {
+    blocked: "Not available here",
+    "os-light": "Off while your system is in light mode",
+    "site-dark": "Already dark",
+  }[url ? darkState : "blocked"];
+  $("dark").hidden = !!reason;
+  $("dark").ariaChecked = String(choice !== "off");
+  $("dark-force").hidden = darkState !== "site-dark";
+  $("dark-status").textContent = reason || (choice === "off" ? "Off" : "On");
+}
+$("dark").onclick = async () => {
+  if ($("dark").ariaChecked === "false") return store.remove(key);
+  if (darkState !== "forced") return store.set({ [key]: "off" });
+  // Undoing "Darken anyway" goes back to "Already dark".
+  setForce((force) => force.filter((r) => !matches(r, url.href)));
+};
+async function setForce(change) {
+  const { force } = await store.get({ force: [] });
+  await store.set({ force: [...new Set(change(force))] });
+}
+// Asks how much to darken, as other parts of the site may really be dark.
+choiceList($("dark-choices"), [$("dark-force")], rulesHere([]), async (rule) => {
+  await store.remove(key);
+  await setForce((force) => [...force, rule]);
+});
+
+// --- Auto-close for this site ---
+
+const choices = rulesHere([...(await store.get(DEFAULTS)).rules, ...DEFAULTS.rules]);
+const showChoices = choiceList($("choices"), [$("close-add"), $("close-change")], choices, useRule);
 
 // One choice applies at a time, so it replaces the others.
 async function useRule(rule) {
-  showChoices(false);
   if (rule) await applyHere();
   await setRules((rules) => [...rules.filter((r) => !choices.includes(r)), ...(rule ? [rule] : [])]);
 }
-function showChoices(open) {
-  $("choices").hidden = !open;
-  $("close-add").ariaExpanded = $("close-change").ariaExpanded = String(open);
-}
-$("close-add").onclick = $("close-change").onclick = () => showChoices($("choices").hidden);
-$("close-remove").onclick = () => useRule(null);
+$("close-remove").onclick = () => {
+  showChoices(false);
+  useRule(null);
+};
 
 function renderClose(rules, delay) {
   const usable = url && darkState !== "blocked";
@@ -137,18 +167,22 @@ async function render() {
   $("update").textContent = `Version ${version} is out. Run “make update”.`;
 
   const saved = { ...DEFAULTS, ...(await store.get(null)) };
-  renderDark(saved[key] === "off");
+  renderDark(saved[key]);
   renderClose(saved.rules, saved.delay);
   renderDelay(saved.delay);
-  $("rules").replaceChildren(...saved.rules.map((rule) =>
-    siteRow(label(rule), parseRule(rule).host.replace(/^\*\./, ""), () => setRules((rules) => rules.filter((r) => r !== rule))),
-  ));
+  const ruleRows = (rules, onRemove) => rules.map((rule) =>
+    siteRow(label(rule), parseRule(rule).host.replace(/^\*\./, ""), () => onRemove((list) => list.filter((r) => r !== rule))),
+  );
+  $("rules").replaceChildren(...ruleRows(saved.rules, setRules));
+
   const off = Object.keys(saved).filter((k) => k.startsWith("dark:") && saved[k] === "off").sort();
   $("off").hidden = !off.length;
   $("off-sites").replaceChildren(...off.map((k) => {
     const site = k.slice("dark:".length);
     return siteRow(site, site, () => store.remove(k));
   }));
+  $("force").hidden = !saved.force?.length;
+  $("force-sites").replaceChildren(...ruleRows(saved.force ?? [], setForce));
 }
 
 if (url) {

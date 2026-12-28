@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Sébastien's chrome utils",
   "version": "0.4.0",
-  "description": "Dark mode for every site, and auto-close for the tabs you never need to see again.",
+  "description": "Auto Dark Mode for sites without their own, and auto-close for the tabs you never need to see again.",
   "minimum_chrome_version": "121",
   "icons": {
     "16": "icons/16.png",
@@ -24,7 +24,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Dark mode and auto-close",
+    "default_title": "Auto Dark Mode and auto-close",
     "default_popup": "popup.html"
   },
   "content_scripts": [
