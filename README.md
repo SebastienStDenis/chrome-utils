@@ -1,25 +1,28 @@
 # Sébastien's chrome utils
 
-A small Chrome extension with no runtime dependencies and no network requests.
+A small Chrome extension with no runtime dependencies. Its only network request checks GitHub for a new version.
 
-- **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion, Linear) after a shared delay, 10 seconds by default. Add rules from the popup, which suggests simplified versions of the current URL.
-- **Dark mode:** darkens light sites while the OS is in dark mode, and leaves sites with their own dark theme alone. The popup shows whether it is active and can switch it off for a whole domain.
+- **Dark mode:** on by default. Darkens every site that isn't already dark, whatever the OS theme. One switch in the popup turns it off for the whole domain, and that choice is remembered.
+- **Auto-close:** closes leftover "opening in app" tabs (Slack, Notion and Linear to start with) after 10 seconds. The popup suggests switches for the current tab: the whole site, this subdomain, or this section. "Keep open" or typing on the page cancels it.
 
 ## Install
 
-Clone this repo somewhere permanent (on macOS, outside Desktop, Documents and Downloads, which background jobs can't read), then:
+Clone this repo somewhere permanent, run `make setup`, and follow the one manual step it shows for Chrome.
 
-```sh
-make setup        # shows the one manual step in Chrome
-make auto-update  # optional: git pull every hour (macOS)
-```
+## Update
+
+The extension checks for a new release every hour. When there is one, its icon shows "New" and the popup says which version. This needs the repository to be public.
+
+To update, run `make update`. It pulls the latest `main`, and Chrome reloads the extension within 30 seconds.
+
+Chrome can't update the extension from GitHub releases: on macOS and Windows it only [updates extensions from the Chrome Web Store](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux).
 
 ## Develop
 
-Edit files in `extension/`. Chrome reloads the extension within 30 seconds of a save; refresh open tabs to pick up changes there. If you add a file, list it in `FILES` in `background.js`.
+Edit files in `extension/`. Chrome reloads the extension within 30 seconds of a save. If you add a file, list it in `FILES` in `background.js`.
 
-`make test` runs the unit tests and drives the real extension in Chromium.
+`make test` lints the code, runs the unit tests and drives the real extension in Chromium. GitHub does the same on every pull request.
 
 ## Release
 
-`make release VERSION=0.5.0` bumps the version and pushes. CI runs the tests, then publishes a GitHub release with a zip. Auto-update follows `main`, not releases, so use a branch for unfinished work.
+There is nothing to run. Merges into `main` that change `extension/` publish a [release](https://github.com/SebastienStDenis/chrome-utils/releases) with a zip, once the tests pass. The version comes from the number of commits on `main`, and the release commits it to `manifest.json`.

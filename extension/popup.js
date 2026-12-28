@@ -1,62 +1,114 @@
 const $ = (id) => document.getElementById(id);
 const store = chrome.storage.local;
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-const isWeb = /^https?:/.test(tab?.url ?? "");
+const url = /^https?:/.test(tab?.url ?? "") ? new URL(tab.url) : null;
+const site = url && domain(url.hostname);
 
-function row(rule, label, onclick) {
-  const li = document.createElement("li");
-  const code = document.createElement("code");
-  const button = document.createElement("button");
-  code.textContent = rule;
-  button.textContent = label;
-  button.ariaLabel = `${label} ${rule}`;
-  button.onclick = onclick;
-  li.append(code, button);
-  return li;
+function element(tag, props, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
 }
+
+const duration = (s) => (s === 60 ? "1 minute" : s % 60 ? `${s} seconds` : `${s / 60} minutes`);
 
 async function setRules(change) {
   const { rules } = await store.get(DEFAULTS);
   await store.set({ rules: [...new Set(change(rules))] });
-  render();
 }
-const add = (rule) => setRules((rules) => [...rules, rule]);
+async function add(rule) {
+  // Lets the rule apply to this tab right away, while other open tabs stay.
+  if (url) await chrome.tabs.sendMessage(tab.id, "adding-rule").catch(() => {});
+  await setRules((rules) => [...rules, rule]);
+}
 const remove = (rule) => setRules((rules) => rules.filter((r) => r !== rule));
 
-async function render() {
-  const { rules, delay } = await store.get(DEFAULTS);
-  $("delay").value = delay;
-  $("rules").replaceChildren(...rules.map((r) => row(r, "Remove", () => remove(r))));
-  const options = isWeb ? suggest(tab.url).filter((s) => !rules.includes(s)) : [];
-  $("suggestions").replaceChildren(...options.map((s) => row(s, "Add", () => add(s))));
-  $("suggest").hidden = !options.length;
+// --- This tab: one switch per rule that covers it, or could ---
+
+// The list is fixed while the popup is open, so nothing jumps when you click.
+const choices = [];
+let wholeSite;
+if (url) {
+  const { rules } = await store.get(DEFAULTS);
+  const saved = rules.filter((r) => matches(r, url.href));
+  // Prefer your saved rule over a suggestion that reads the same.
+  const same = (s) => saved.find((r) => label(r) === label(s)) ?? s;
+  choices.push(...new Set([...suggest(url.href).map(same), ...saved]));
+  wholeSite = choices[0];
+
+  for (const rule of choices) {
+    const input = element("input", { type: "checkbox", value: rule });
+    input.setAttribute("role", "switch");
+    input.onchange = () => (input.checked ? add(rule) : remove(rule));
+    const text = `${rule === wholeSite ? "All of" : "Only"} ${label(rule)}`;
+    $("suggestions").append(
+      element("label", { className: "row" }, element("span", { className: "text", textContent: text }), input),
+    );
+  }
 }
 
-$("delay").onchange = (e) => {
-  if (e.target.value && e.target.checkValidity()) store.set({ delay: Number(e.target.value) });
-  else render();
-};
-$("add").onsubmit = (e) => {
+// --- Rendering what is saved ---
+
+const DELAYS = [3, 5, 10, 30, 60];
+
+async function render() {
+  const version = await newVersion();
+  $("update").hidden = !version;
+  $("update").href = `https://github.com/${RELEASES}`;
+  $("update").textContent = `Version ${version} is out. Run “make update”.`;
+
+  const { rules, delay } = await store.get(DEFAULTS);
+
+  const all = rules.includes(wholeSite);
+  for (const input of $("suggestions").querySelectorAll("input")) {
+    // The whole site includes the narrower choices.
+    input.disabled = all && input.value !== wholeSite;
+    input.checked = all || rules.includes(input.value);
+  }
+  const on = choices.some((r) => rules.includes(r));
+  $("close-status").textContent = on
+    ? `Closes these tabs after ${duration(delay)}`
+    : "Choose which tabs should close themselves";
+
+  const delays = [...new Set([...DELAYS, delay])].sort((a, b) => a - b);
+  $("delay").replaceChildren(...delays.map((s) => new Option(duration(s), s, false, s === delay)));
+
+  $("rules").replaceChildren(...rules.map((rule) => {
+    const button = element("button", { type: "button", title: "Remove", ariaLabel: `Remove ${label(rule)}` });
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    button.onclick = () => remove(rule);
+    return element("li", {}, element("span", { className: "text", textContent: label(rule), title: rule }), button);
+  }));
+}
+
+$("delay").onchange = (e) => store.set({ delay: Number(e.target.value) });
+
+function showError(message) {
+  $("error").textContent = message;
+  $("custom").ariaInvalid = String(!!message);
+}
+$("custom").oninput = () => showError("");
+$("add").onsubmit = async (e) => {
   e.preventDefault();
-  const rule = clean($("custom").value);
-  // Ignore rules with no real host, such as "*", which would close everything.
-  if (/[a-z0-9]/i.test(rule.split("/")[0])) add(rule);
+  const rule = toRule($("custom").value);
+  if (!rule) return showError("Enter a site, like example.com");
+  await add(rule);
   $("custom").value = "";
 };
 
-const STATUS = {
-  active: "Active: darkening this page",
-  off: "Off for this domain",
-  "os-light": "Inactive: your system is in light mode",
-  "site-dark": "Inactive: this site is already dark",
-};
-const showDark = (state) => ($("dark-status").textContent = STATUS[state] ?? "Not available on this page");
+// --- Dark mode ---
 
-$("dark").disabled = !isWeb;
-if (isWeb) {
-  const { hostname } = new URL(tab.url);
-  const key = darkKey(hostname);
-  $("dark-domain").textContent = domain(hostname);
+const STATUS = {
+  active: `On for all of ${site}`,
+  off: `Off for all of ${site}`,
+  "site-dark": "This site is already dark",
+};
+const showDark = (state) => ($("dark-status").textContent = STATUS[state] ?? "Starting…");
+
+if (url) {
+  const key = darkKey(url.hostname);
+  $("site").textContent = clean(url.host);
+  $("favicon").src = chrome.runtime.getURL(`_favicon/?pageUrl=${encodeURIComponent(url.href)}&size=32`);
   $("dark").checked = (await store.get(key))[key] !== "off";
   $("dark").onchange = (e) => (e.target.checked ? store.remove(key) : store.set({ [key]: "off" }));
   // The page reports back whenever its state changes.
@@ -64,7 +116,15 @@ if (isWeb) {
     if (m.dark && sender.tab?.id === tab.id) showDark(m.dark);
   });
   chrome.tabs.sendMessage(tab.id, "dark-state").then(showDark, () => {
-    $("dark-status").textContent = "Refresh this page to start";
+    $("dark-status").textContent = "Chrome doesn't allow changes on this page";
   });
-} else showDark();
-render();
+} else {
+  $("site").textContent = "Chrome utils";
+  $("favicon").src = "icons/32.png";
+}
+
+chrome.storage.local.onChanged.addListener(render);
+await render();
+$("controls").hidden = !url;
+$("empty").hidden = !!url;
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("ready")));

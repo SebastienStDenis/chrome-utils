@@ -1,21 +1,34 @@
-chrome.action.setBadgeBackgroundColor({ color: "#444" });
-chrome.action.setBadgeTextColor({ color: "#fff" });
+importScripts("update.js");
+
+// Lets dark.js remember, until Chrome quits, which sites it darkened.
+chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" });
 
 chrome.runtime.onMessage.addListener((message, { tab }) => {
-  if (!tab) return;
   // Pages can't close their own tab, so closer.js asks us to. Pinned tabs stay.
-  if (message === "close-me" && !tab.pinned) chrome.tabs.remove(tab.id);
-  // Show "dark" on the toolbar icon while we are darkening the page.
-  if (message.dark)
-    chrome.action
-      .setBadgeText({ tabId: tab.id, text: message.dark === "active" ? "dark" : "" })
-      .catch(() => {}); // the tab may already be gone
+  if (message === "close-me" && tab && !tab.pinned) chrome.tabs.remove(tab.id);
+});
+
+// Chrome only adds page scripts to new pages. After an install or update, start
+// them in the tabs that are already open, so nothing needs a refresh.
+chrome.runtime.onInstalled.addListener(async () => {
+  const [{ js: files }] = chrome.runtime.getManifest().content_scripts;
+  for (const { id } of await chrome.tabs.query({ url: ["http://*/*", "https://*/*"], discarded: false })) {
+    const target = { tabId: id };
+    chrome.scripting
+      .executeScript({ target, func: () => {
+        if (globalThis.started) return false;
+        return (globalThis.alreadyOpen = true);
+      } })
+      .then(([{ result }]) => result && chrome.scripting.executeScript({ target, files }))
+      .catch(() => {}); // e.g. the Chrome Web Store, or an error page
+  }
 });
 
 // Self-reload: when loaded unpacked, reload once the files on disk change, so
 // saving an edit or running `git pull` is all it takes to update.
 const FILES = [
-  "manifest.json", "background.js", "rules.js", "closer.js", "dark.js", "popup.html", "popup.js",
+  "manifest.json", "background.js", "rules.js", "closer.js", "dark.js",
+  "update.js", "popup.html", "popup.css", "popup.js",
 ];
 
 async function reloadIfChanged() {
@@ -29,8 +42,24 @@ async function reloadIfChanged() {
   else if (loaded !== now) chrome.runtime.reload();
 }
 
+async function showBadge() {
+  chrome.action.setBadgeBackgroundColor({ color: "#0b57d0" });
+  chrome.action.setBadgeTextColor({ color: "#fff" });
+  chrome.action.setBadgeText({ text: (await newVersion()) ? "New" : "" });
+}
+
 if (!chrome.runtime.getManifest().update_url) {
   chrome.alarms.create("reload", { periodInMinutes: 0.5 });
-  chrome.alarms.onAlarm.addListener(() => reloadIfChanged().catch(() => {})); // retry next time
+  // This script restarts often, so keep the hourly alarm if it is already set.
+  chrome.alarms.get("update").then((alarm) => {
+    if (!alarm) chrome.alarms.create("update", { when: Date.now(), periodInMinutes: 60 });
+  });
+  chrome.alarms.onAlarm.addListener(({ name }) => {
+    const run = name === "update" ? checkForUpdate : reloadIfChanged;
+    run().catch(() => {}); // retry next time
+  });
   reloadIfChanged().catch(() => {});
+
+  chrome.storage.local.onChanged.addListener((c) => "latest" in c && showBadge());
+  showBadge();
 }

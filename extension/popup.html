@@ -2,35 +2,59 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Sébastien's chrome utils</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { width: 340px; margin: 14px; font: 14px system-ui; }
-  h1 { font-size: 15px; margin: 0 0 12px; }
-  h2 { font-size: 13px; margin: 16px 0 6px; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  li { display: flex; gap: 8px; align-items: center; }
-  code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
-  form { display: flex; gap: 8px; margin-top: 8px; }
-  #custom { flex: 1; min-width: 0; }
-  #delay { width: 56px; }
-  p { margin: 0 0 6px; }
-  button, input { font: inherit; }
-</style>
-<h1>Sébastien's chrome utils</h1>
-<label>Close matching tabs after <input type="number" id="delay" min="1" max="600"> seconds</label>
-<section id="suggest">
-  <h2>Auto-close pages like this one</h2>
-  <ul id="suggestions"></ul>
-</section>
-<h2>Auto-close rules</h2>
-<ul id="rules"></ul>
-<form id="add">
-  <input id="custom" placeholder="example.com/open/*" aria-label="Custom rule" required>
-  <button>Add</button>
-</form>
-<h2>Dark mode</h2>
-<p id="dark-status" role="status"></p>
-<label><input type="checkbox" id="dark"> Allow on all of <span id="dark-domain">this site</span></label>
+<link rel="stylesheet" href="popup.css">
+
+<header>
+  <img id="favicon" alt="" width="20" height="20">
+  <h1 id="site"></h1>
+</header>
+
+<!-- Shown when a newer version is available. -->
+<a id="update" class="card notice" target="_blank" hidden></a>
+
+<p id="empty" class="card note" hidden>Open a website to see its options.</p>
+
+<main id="controls" hidden>
+  <section class="card">
+    <label class="row">
+      <span class="text">
+        <span class="title">Dark mode</span>
+        <span class="sub" id="dark-status" role="status"></span>
+      </span>
+      <input type="checkbox" role="switch" id="dark">
+    </label>
+  </section>
+
+  <section class="card" aria-labelledby="close-title">
+    <div class="row head">
+      <span class="text">
+        <h2 class="title" id="close-title">Auto-close</h2>
+        <span class="sub" id="close-status" role="status"></span>
+      </span>
+    </div>
+    <div id="suggestions"></div>
+  </section>
+</main>
+
+<details class="card" id="settings">
+  <summary class="row">
+    <span class="title">Auto-close settings</span>
+    <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+  </summary>
+  <label class="row">
+    <span class="text">Close after</span>
+    <select id="delay"></select>
+  </label>
+  <ul id="rules" aria-label="Auto-close list"></ul>
+  <form id="add" novalidate>
+    <input id="custom" placeholder="Add a site, like example.com" aria-label="Add a site"
+      aria-describedby="error" autocomplete="off" spellcheck="false">
+    <button>Add</button>
+  </form>
+  <p id="error" role="alert"></p>
+</details>
+
 <script src="rules.js"></script>
+<script src="update.js"></script>
 <script type="module" src="popup.js"></script>
 </html>
