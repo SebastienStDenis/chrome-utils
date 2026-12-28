@@ -29,4 +29,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: make zip
-      - run: gh release create "v$(cat extension/version.txt)" dist/sebastiens-chrome-utils.zip --target "$GITHUB_SHA" --generate-notes
+      - run: gh release create "v$(jq -r .version dist/extension/manifest.json)" dist/sebastiens-chrome-utils.zip --target "$GITHUB_SHA" --generate-notes

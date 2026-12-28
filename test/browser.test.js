@@ -1,7 +1,7 @@
 // Loads the real extension in Chromium. All web pages are faked.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync, mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -208,18 +208,17 @@ test("says when there is a new version", async () => {
   const release = async (tag_name) => {
     await worker.evaluate(async (body) => {
       const real = globalThis.fetch;
-      globalThis.fetch = async (url, ...rest) => (url.startsWith("https:") ? Response.json(body) : real(url, ...rest));
+      globalThis.fetch = async () => Response.json(body);
       await globalThis.checkForUpdate();
       globalThis.fetch = real;
     }, { tag_name });
     await sleep(200);
     return worker.evaluate(() => chrome.action.getBadgeText({}));
   };
-  assert.equal(await release("v999.10"), "New");
-  assert.match(await popup.innerText("#update"), /^Version 999\.10 is out/);
-  writeFileSync(join(dir, "version.txt"), "999.10\n"); // as `make update` does
-  assert.equal(await release("v999.9"), "");
-  assert.equal(await release("v999.10"), "");
+  assert.equal(await release("v9999.10"), "New");
+  assert.match(await popup.innerText("#update"), /^Version 9999\.10 is out/);
+  const { version } = await popup.evaluate(() => chrome.runtime.getManifest());
+  assert.equal(await release(`v${version}`), "");
   assert.equal(await popup.isVisible("#update"), false);
   await popup.close();
 });

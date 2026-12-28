@@ -1,12 +1,12 @@
-.PHONY: help setup test version zip update
+.PHONY: help setup test zip update
 .DEFAULT_GOAL := help
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
 
-setup: version ## First-time install (one manual step in Chrome)
+setup: update ## First-time install (one manual step in Chrome)
 	@echo "In Chrome: open chrome://extensions, turn on Developer mode,"
-	@echo "click 'Load unpacked' and choose:  $(CURDIR)/extension"
+	@echo "click 'Load unpacked' and choose the folder above."
 	@if [ "$$(uname)" = Darwin ]; then open -a "Google Chrome" chrome://extensions || true; fi
 
 test: ## Lint and run all tests
@@ -15,15 +15,12 @@ test: ## Lint and run all tests
 	npx playwright install chromium
 	npm test
 
-# The version is the number of commits on main. The file isn't in git, so a
-# release doesn't have to push to main.
-version:
-	@echo "1.$$(git rev-list --count "$$(git merge-base HEAD origin/main)")" > extension/version.txt
+# The version is the number of commits on main. Only the copy in dist gets it.
+zip: ## Build dist/sebastiens-chrome-utils.zip
+	rm -rf dist && mkdir dist && cp -R extension dist/extension
+	version="1.$$(git rev-list --count "$$(git merge-base HEAD origin/main)")" && \
+		sed "s/\"version\": \".*\"/\"version\": \"$$version\"/" extension/manifest.json > dist/extension/manifest.json
+	cd dist/extension && zip -qr ../sebastiens-chrome-utils.zip .
 
-zip: version ## Build dist/sebastiens-chrome-utils.zip
-	rm -rf dist && mkdir dist
-	cd extension && zip -qr ../dist/sebastiens-chrome-utils.zip .
-
-update: ## Pull the latest; Chrome reloads the extension within 30s
-	git pull --ff-only
-	@$(MAKE) --no-print-directory version
+update: ## Install the latest release; Chrome reloads it within 30s
+	@./scripts/update.sh

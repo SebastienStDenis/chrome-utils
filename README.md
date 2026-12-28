@@ -9,20 +9,22 @@ A small Chrome extension with no runtime dependencies. Its only network request 
 
 Clone this repo somewhere permanent, run `make setup`, and follow the one manual step it shows for Chrome.
 
+This puts the latest release in `installed/`, which git ignores, and Chrome loads that. Switching branches and working in `extension/` don't affect it.
+
 ## Update
 
-The extension checks for a new release every hour. When there is one, its icon shows "New" and the popup says which version. This needs the repository to be public.
+The extension checks for a new release every hour. When there is one, its icon shows "New" and the popup says which version.
 
-To update, run `make update`. It pulls the latest `main`, and Chrome reloads the extension within 30 seconds.
+To update, run `make update` from any branch or worktree. Chrome reloads the extension within 30 seconds.
 
-Chrome can't update the extension from GitHub releases: on macOS and Windows it only [updates extensions from the Chrome Web Store](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux).
+Chrome can't update the extension from GitHub releases by itself: on macOS and Windows it only [updates extensions from the Chrome Web Store](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux).
 
 ## Develop
 
-Edit files in `extension/`. Chrome reloads the extension within 30 seconds of a save. If you add a file, list it in `FILES` in `background.js`.
+To try changes, load `extension/` in Chrome too, and turn off the installed copy meanwhile. It shows as version 9999 and has its own settings. Chrome reloads the extension within 30 seconds of a save. If you add a file, list it in `FILES` in `background.js`.
 
 `make test` lints the code, runs the unit tests and drives the real extension in Chromium. GitHub does the same on every pull request.
 
 ## Release
 
-There is nothing to run. Merges into `main` that change `extension/` publish a [release](https://github.com/SebastienStDenis/chrome-utils/releases) with a zip, once the tests pass. The version is the number of commits on `main`, such as 1.12. It is in `extension/version.txt`, which `make` writes and git ignores, so `chrome://extensions` shows an older one.
+There is nothing to run. Merges into `main` that change `extension/` publish a [release](https://github.com/SebastienStDenis/chrome-utils/releases) with a zip, once the tests pass. The version is the number of commits on `main`, such as 1.12, and is only set in the zip.
