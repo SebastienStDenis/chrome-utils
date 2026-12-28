@@ -286,6 +286,7 @@ test("says when there is a new version", async () => {
 test("reloads itself when files change on disk", { timeout: 60_000 }, async () => {
   const light = await open("https://already-open.com/light");
   const kept = await open("https://acme.slack.com/archives/KEPT");
+  await kept.waitForSelector("chrome-utils-toast");
   await kept.keyboard.type("a");
   const stopped = new Promise((resolve) => worker.once("close", resolve));
   appendFileSync(join(dir, "rules.js"), "\n// changed\n");
