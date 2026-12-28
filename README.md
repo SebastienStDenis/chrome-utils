@@ -13,7 +13,7 @@ This puts the latest release in `installed/`, which git ignores, and Chrome load
 
 ## Update
 
-The extension checks for a new release every hour. When there is one, its icon shows "New" and the popup says which version.
+The extension checks for a new release every hour. When there is one, its icon gets a dot and the popup says which version.
 
 To update, run `make update` from any branch or worktree. Chrome reloads the extension within 30 seconds.
 

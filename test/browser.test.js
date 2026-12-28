@@ -352,12 +352,12 @@ test("says when there is a new version", async () => {
       globalThis.fetch = real;
     }, { tag_name });
     await sleep(200);
-    return worker.evaluate(() => chrome.action.getBadgeText({}));
+    return worker.evaluate(() => chrome.action.getTitle({}));
   };
-  assert.equal(await release("v9999.10"), "New");
+  assert.equal(await release("v9999.10"), "Version 9999.10 is out");
   assert.match(await popup.innerText("#update"), /^Version 9999\.10 is out/);
   const { version } = await popup.evaluate(() => chrome.runtime.getManifest());
-  assert.equal(await release(`v${version}`), "");
+  assert.equal(await release(`v${version}`), "Auto Dark Mode and auto-close");
   assert.equal(await popup.isVisible("#update"), false);
   await popup.close();
 });
