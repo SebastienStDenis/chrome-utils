@@ -2,14 +2,15 @@
 :root {
   color-scheme: light dark;
   --surface: light-dark(#fff, #1f1f1f);
-  --card: light-dark(#f0f4f9, #2b2c2f);
+  --card: light-dark(#f0f4f9, #2d2e31);
   --hover: light-dark(#1f1f1f0f, #e3e3e314);
   --text: light-dark(#1f1f1f, #e3e3e3);
   --muted: light-dark(#5b5f63, #c4c7c5);
-  --line: light-dark(#c7cacf, #55585c);
-  --control: light-dark(#747775, #8e918f);
-  --primary: light-dark(#0b57d0, #a8c7fa);
-  --on-primary: light-dark(#fff, #062e6f);
+  --line: light-dark(#dde1e6, #44474a);
+  --on: light-dark(#0b57d0, #a8c7fa);
+  --on-text: light-dark(#fff, #062e6f);
+  --tint: light-dark(#d3e3fd, #0842a0);
+  --tint-text: light-dark(#041e49, #d3e3fd);
   --error: light-dark(#b3261e, #f2b8b5);
 }
 
@@ -17,7 +18,7 @@
 [hidden] { display: none !important; }
 
 body {
-  width: 336px;
+  width: 320px;
   margin: 0;
   padding: 12px;
   background: var(--surface);
@@ -25,72 +26,91 @@ body {
   font: 13px/20px system-ui, sans-serif;
 }
 
-header { display: flex; align-items: center; gap: 12px; padding: 4px 8px 12px; }
-h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 500; line-height: 24px; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+fieldset { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+section { margin-top: 20px; }
+legend, h2 { margin: 0; padding: 0 4px 8px; color: var(--muted); font-size: 12px; font-weight: 500; line-height: 16px; }
 
-.card { margin: 0 0 8px; border-radius: 12px; background: var(--card); overflow: hidden; }
-#settings { margin-bottom: 0; }
-.note { padding: 16px; color: var(--muted); }
-.notice { display: block; padding: 10px 16px; background: light-dark(#d3e3fd, #0842a0); color: light-dark(#041e49, #d3e3fd); font-weight: 500; text-decoration: none; }
-.notice:hover { text-decoration: underline; }
+/* Header */
+header { display: flex; align-items: center; gap: 10px; height: 32px; margin-bottom: 12px; padding-left: 4px; }
+h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
+.icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--muted); }
+.icon:hover { background: var(--hover); color: var(--text); }
+.icon svg { width: 20px; height: 20px; }
+#settings-view header { padding-left: 0; gap: 6px; }
 
-.row { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 8px 16px; }
-label.row, summary.row { cursor: pointer; transition: background .15s; }
-label.row:hover, summary.row:hover { background: var(--hover); }
-label.row:has(:disabled) { cursor: default; background: none; }
-label.row:has(:disabled) .text { opacity: .5; }
-.head { padding-bottom: 4px; }
-#suggestions .row { min-height: 40px; padding-block: 6px; }
-#suggestions { padding-bottom: 4px; }
+#update { display: block; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; background: var(--tint); color: var(--tint-text); font-weight: 500; text-decoration: none; }
+#update:hover { text-decoration: underline; }
 
+/* This site: one card per feature */
+.card { display: block; width: 100%; margin: 0 0 8px; padding: 0; border-radius: 16px; background: var(--card); overflow: hidden; text-align: left; }
+#site-view .card:last-child { margin-bottom: 0; }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 14px; text-align: left; }
+.row > svg { flex: none; width: 22px; height: 22px; }
+#dark-card .row { position: relative; }
+#dark-force { margin: 0 -8px; }
+#dark-card:has(#dark:not([hidden])):hover, button.row:hover { background: linear-gradient(var(--hover), var(--hover)) var(--card); }
 .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.title { display: block; margin: 0; font-size: 14px; font-weight: 500; }
+.title { display: block; font-size: 14px; font-weight: 500; }
 .sub { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.row .link + .icon { margin-left: -10px; margin-right: -6px; }
+.row .icon svg { width: 18px; height: 18px; }
+.link { flex: none; padding: 6px 10px; border-radius: 16px; color: var(--on); font-weight: 500; }
+.link:hover { background: var(--hover); }
 
-/* Switch */
-[role="switch"] {
-  appearance: none; flex: none; position: relative; width: 36px; height: 20px; margin: 0;
-  border: 2px solid var(--control); border-radius: 10px; background: none; cursor: inherit;
-}
-[role="switch"]::before {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px;
-  border-radius: 50%; background: var(--control);
-}
-[role="switch"]:checked { border-color: var(--primary); background: var(--primary); }
-[role="switch"]:checked::before { background: var(--on-primary); transform: translateX(16px) scale(1.3); }
-[role="switch"]:disabled { opacity: .4; }
-/* Only animate changes, not the popup opening. */
-.ready [role="switch"], .ready [role="switch"]::before { transition: .2s cubic-bezier(.2, 0, 0, 1); }
+.switch { flex: none; position: relative; padding: 0; width: 36px; height: 20px; border: 2px solid var(--muted); border-radius: 10px; }
+.switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+/* The whole card is clickable */
+#dark::after { content: ""; position: absolute; inset: -20px -14px -20px -276px; }
+.switch[aria-checked="true"] { border-color: var(--on); background: var(--on); }
+.switch[aria-checked="true"]::before { background: var(--on-text); transform: translateX(16px) scale(1.3); }
 
-/* Settings */
-summary { list-style: none; }
-summary::-webkit-details-marker { display: none; }
-summary .title { flex: 1; }
-.chevron { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
-[open] .chevron { transform: rotate(180deg); }
+/* Nothing to turn on or off here */
+#dark-card:has(#dark[hidden]), button.row:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); cursor: default; }
+#close:has(:disabled) { background: none; }
+#close-add:disabled { border-radius: inherit; }
 
-select, #custom {
-  height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--surface); color: inherit; font: inherit;
-}
-ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
-li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 16px; }
+.choices { padding: 0 8px 8px; }
+.choices button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 10px 8px 42px; border-radius: 10px; text-align: left; overflow-wrap: anywhere; }
+.choices button:hover { background: var(--hover); }
+.choices span { flex: 1; min-width: 0; }
+.choices svg { flex: none; width: 18px; height: 18px; color: var(--on); visibility: hidden; }
+.choices [aria-current="true"] svg { visibility: visible; }
+
+/* Settings: how long to wait */
+#delay { display: flex; padding: 4px; border-radius: 16px; background: var(--card); }
+#delay label { flex: 1; position: relative; padding: 4px 0; border-radius: 12px; text-align: center; cursor: pointer; }
+#delay label:hover { background: var(--hover); }
+#delay label:has(:checked) { background: var(--on); color: var(--on-text); font-weight: 500; }
+#delay input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+#delay label:has(:focus-visible) { outline: 2px solid var(--on); outline-offset: 2px; }
+
+/* Saved sites */
+ul { list-style: none; margin: 0; padding: 4px 0; max-height: 184px; overflow-y: auto; border-radius: 16px; background: var(--card); }
+ul:empty { display: none; }
+li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 6px 0 14px; }
 li:hover { background: var(--hover); }
-li button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-li button:hover { background: var(--hover); color: var(--text); }
-li svg { display: block; width: 16px; height: 16px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li .icon { width: 28px; height: 28px; }
+li .icon svg { width: 16px; height: 16px; }
 
-form { display: flex; gap: 8px; padding: 8px 16px 12px; }
-#custom { flex: 1; min-width: 0; }
+form { display: flex; gap: 8px; margin-top: 8px; }
+#custom { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: none; }
 #custom::placeholder { color: var(--muted); }
 #custom[aria-invalid="true"] { border-color: var(--error); }
-form button { height: 32px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 500; cursor: pointer; }
+form button { height: 36px; padding: 0 16px; border-radius: 18px; background: var(--on); color: var(--on-text); font-weight: 500; }
 form button:hover { opacity: .9; }
-#error { margin: -4px 16px 12px; color: var(--error); font-size: 12px; }
+#error { margin: 6px 14px 0; color: var(--error); font-size: 12px; line-height: 16px; }
 #error:empty { display: none; }
 
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-summary:focus-visible, li button:focus-visible { outline-offset: -2px; }
-.row:has(> [role="switch"]:focus-visible) { background: var(--hover); }
+:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.card :focus-visible { outline-offset: -2px; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Motion, but not while the popup opens */
+.ready .switch, .ready .switch::before, .ready #delay label { transition: background-color .2s, border-color .2s, color .2s, transform .2s; }
+.ready .choices { animation: appear .2s cubic-bezier(.2, 0, 0, 1); }
+.ready main { animation: appear .15s cubic-bezier(.2, 0, 0, 1); }
+@keyframes appear { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

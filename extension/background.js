@@ -32,7 +32,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Self-reload: when loaded unpacked, reload once the files on disk change, so
 // saving an edit or running `git pull` is all it takes to update.
 const FILES = [
-  "manifest.json", "background.js", "rules.js", "closer.js", "dark.js",
+  "manifest.json", "background.js", "rules.js", "closer.js", "images.js", "dark.js",
   "update.js", "popup.html", "popup.css", "popup.js",
 ];
 
@@ -47,10 +47,13 @@ async function reloadIfChanged() {
   else if (loaded !== now) chrome.runtime.reload();
 }
 
-async function showBadge() {
-  chrome.action.setBadgeBackgroundColor({ color: "#0b57d0" });
-  chrome.action.setBadgeTextColor({ color: "#fff" });
-  chrome.action.setBadgeText({ text: (await newVersion()) ? "New" : "" });
+// A new version adds a dot to the toolbar icon.
+async function showUpdate() {
+  const version = await newVersion();
+  const icon = version ? "icons/new-" : "icons/";
+  chrome.action.setIcon({ path: { 16: `${icon}16.png`, 32: `${icon}32.png` } });
+  const { default_title } = chrome.runtime.getManifest().action;
+  chrome.action.setTitle({ title: version ? `Version ${version} is out` : default_title });
 }
 
 if (!chrome.runtime.getManifest().update_url) {
@@ -65,6 +68,6 @@ if (!chrome.runtime.getManifest().update_url) {
   });
   reloadIfChanged().catch(() => {});
 
-  chrome.storage.local.onChanged.addListener((c) => "latest" in c && showBadge());
-  showBadge();
+  chrome.storage.local.onChanged.addListener((c) => "latest" in c && showUpdate());
+  showUpdate();
 }
