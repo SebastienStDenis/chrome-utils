@@ -8,18 +8,9 @@ chrome.notifications.onClicked.addListener((id) => {
 // Lets dark.js remember, until Chrome quits, which sites it darkened.
 chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" });
 
-chrome.runtime.onMessage.addListener((message, { tab }, reply) => {
+chrome.runtime.onMessage.addListener((message, { tab }) => {
   // Pages can't close their own tab, so closer.js asks us to. Pinned tabs stay.
   if (message === "close-me" && tab && !tab.pinned) chrome.tabs.remove(tab.id);
-  // Pages can't read style sheets from other sites, so theme.js asks us to. They
-  // are normally still in the cache.
-  if (message.read && /^https?:/.test(message.read)) {
-    fetch(message.read, { cache: "force-cache", credentials: "omit" })
-      .then((response) => (response.ok ? response.text() : null))
-      .catch(() => null)
-      .then(reply);
-    return true; // replies later
-  }
 });
 
 // Chrome only adds page scripts to new pages. After an install or update, start
@@ -41,8 +32,8 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Self-reload: when loaded unpacked, reload once the files on disk change, so
 // saving an edit or running `git pull` is all it takes to update.
 const FILES = [
-  "manifest.json", "background.js", "rules.js", "closer.js", "colors.js", "sheets.js",
-  "photos.js", "theme.js", "dark.js", "update.js", "popup.html", "popup.css", "popup.js",
+  "manifest.json", "background.js", "rules.js", "closer.js", "images.js", "dark.js",
+  "update.js", "popup.html", "popup.css", "popup.js",
 ];
 
 async function reloadIfChanged() {
